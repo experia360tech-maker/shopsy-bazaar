@@ -1,5 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { SearchX, SlidersHorizontal } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  Boxes,
+  ChevronDown,
+  Layers3,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Store,
+  Tag,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { CartDrawer } from "@/components/shop/CartDrawer";
@@ -18,10 +29,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { ShopProvider } from "@/hooks/use-shop";
 import type { Category, Product } from "@/lib/catalog";
-import { publicApi, toStoreProduct } from "@/lib/api";
+import { publicApi, toStoreProduct, type ApiRecord } from "@/lib/api";
 import {
   activeFilterCount,
   BUDGET_STORE_MAX,
@@ -34,6 +51,8 @@ import {
 } from "@/lib/shop";
 
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): { q?: string } =>
+    typeof search["q"] === "string" ? { q: search["q"] } : {},
   head: () => ({
     meta: [
       { title: "Shopsy Bazaar Marketplace" },
@@ -57,14 +76,174 @@ function pillFromFilters(f: Filters): PillId | null {
 
 async function fetchAllProducts() {
   const perPage = 50;
-  const first = await publicApi.products({ per_page: perPage, page: 1 }) as any;
+  type ProductPage = { data?: ApiRecord[]; meta?: { last_page?: number } };
+  const first = (await publicApi.products({ per_page: perPage, page: 1 })) as ProductPage;
   const lastPage = Math.max(1, Number(first?.meta?.last_page || 1));
-  const rest = await Promise.all(Array.from({ length: lastPage - 1 }, (_, index) => publicApi.products({ per_page: perPage, page: index + 2 }) as Promise<any>));
-  return [first, ...rest].flatMap((response) => Array.isArray(response?.data) ? response.data : []);
+  const rest = await Promise.all(
+    Array.from(
+      { length: lastPage - 1 },
+      (_, index) =>
+        publicApi.products({ per_page: perPage, page: index + 2 }) as Promise<ProductPage>,
+    ),
+  );
+  return [first, ...rest].flatMap((response) =>
+    Array.isArray(response?.data) ? response.data : [],
+  );
+}
+
+function CategoryRibbon({
+  categories,
+  activePill,
+  onSelect,
+}: {
+  categories: Category[];
+  activePill: PillId | null;
+  onSelect: (id: PillId) => void;
+}) {
+  const icons = [Layers3, Sparkles, Store, Tag, Boxes];
+  const visibleCategories = categories.slice(0, 5);
+  return (
+    <nav
+      aria-label="Browse categories"
+      className="scrollbar-none mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-4 sm:px-6 sm:py-5"
+    >
+      {[
+        { id: "all", label: "All" },
+        ...visibleCategories.map((category) => ({ id: category.slug, label: category.label })),
+      ].map((item, index) => {
+        const Icon = icons[index % icons.length] ?? Layers3;
+        const active = activePill === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onSelect(item.id)}
+            aria-pressed={active}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition sm:px-5 sm:py-2.5 sm:text-sm ${active ? "border-primary bg-primary text-primary-foreground shadow-brand" : "border-border bg-white text-foreground hover:border-primary/40 hover:text-primary"}`}
+          >
+            {index > 0 && <Icon className="size-4 text-primary" />}
+            {item.label}
+          </button>
+        );
+      })}
+      {categories.length > 5 && (
+        <details className="relative shrink-0">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-border bg-white px-4 py-2 text-xs font-bold text-foreground hover:border-primary/40 sm:px-5 sm:py-2.5 sm:text-sm">
+            More <ChevronDown className="size-4" />
+          </summary>
+          <div className="absolute right-0 top-full z-20 mt-2 grid min-w-48 gap-1 rounded-xl border border-border bg-white p-2 shadow-xl">
+            {categories.slice(5).map((category) => (
+              <button
+                key={category.slug}
+                type="button"
+                onClick={() => onSelect(category.slug)}
+                className="rounded-lg px-3 py-2 text-left text-sm hover:bg-primary/5 hover:text-primary"
+              >
+                {category.label}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
+    </nav>
+  );
+}
+
+function FeaturedCategories({
+  categories,
+  products,
+  onSelect,
+}: {
+  categories: Category[];
+  products: Product[];
+  onSelect: (id: PillId) => void;
+}) {
+  const cards = categories
+    .map((category) => ({
+      category,
+      product: products.find((item) => item.category === category.slug && item.image),
+    }))
+    .filter((item) => item.product)
+    .slice(0, 3);
+  if (!cards.length) return null;
+  return (
+    <section
+      aria-label="Featured categories"
+      className="mx-auto grid max-w-7xl gap-3 px-4 pb-7 sm:grid-cols-3 sm:px-6"
+    >
+      {cards.map(({ category, product }, index) => (
+        <button
+          key={category.slug}
+          type="button"
+          onClick={() => onSelect(category.slug)}
+          className={`group relative flex h-32 overflow-hidden rounded-2xl text-left sm:h-36 ${index === 1 ? "bg-[#f9e5dd]" : index === 2 ? "bg-[#f2e6f8]" : "bg-[#fbe8e2]"}`}
+        >
+          <span className="relative z-10 flex w-[61%] flex-col items-start justify-center gap-2 p-4 sm:p-5">
+            <span className="line-clamp-2 font-display text-lg font-extrabold leading-tight text-foreground sm:text-xl">
+              {category.label}
+            </span>
+            <span className="text-[11px] font-medium text-foreground/75">
+              Explore the collection
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[10px] font-bold text-primary-foreground">
+              Shop category <ArrowRight className="size-3" />
+            </span>
+          </span>
+          <span className="absolute inset-y-0 right-0 w-[49%] overflow-hidden">
+            <img
+              src={product?.image}
+              alt={product?.name || category.label}
+              loading="lazy"
+              className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+            />
+            <span className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-primary/10" />
+          </span>
+        </button>
+      ))}
+    </section>
+  );
+}
+
+function HomeTrust() {
+  return (
+    <div className="mx-auto max-w-7xl px-4 pb-5 sm:px-6">
+      <section className="py-8 sm:py-10">
+        <h2 className="text-center font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+          Why shop <span className="text-primary">Shopsy Bazaar?</span>
+        </h2>
+        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-2">
+          {[
+            {
+              icon: BadgeCheck,
+              title: "Marketplace catalog",
+              subtitle: "Products from multiple sellers",
+            },
+            { icon: Sparkles, title: "Current listings", subtitle: "Availability from the API" },
+            { icon: Tag, title: "Product details", subtitle: "Prices and options shown" },
+            { icon: ShieldCheck, title: "Secure account", subtitle: "Sign in for your orders" },
+          ].map(({ icon: Icon, title, subtitle }) => (
+            <div
+              key={title}
+              className="flex items-center gap-3 border-border px-2 sm:border-r sm:px-4 last:sm:border-r-0"
+            >
+              <Icon className="size-6 shrink-0 text-primary" />
+              <div>
+                <p className="text-xs font-extrabold text-foreground sm:text-sm">{title}</p>
+                <p className="text-[10px] leading-relaxed text-muted-foreground sm:text-xs">
+                  {subtitle}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
 }
 
 function Index() {
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const { q = "" } = Route.useSearch();
+  const [filters, setFilters] = useState<Filters>(() => ({ ...EMPTY_FILTERS, query: q }));
   const [sort, setSort] = useState<SortId>("relevance");
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -75,30 +254,76 @@ function Index() {
     let active = true;
     setLoading(true);
     setLoadError("");
-    Promise.allSettled([fetchAllProducts(), publicApi.categories()]).then(([productResult, categoryResult]) => {
-      if (productResult.status === "rejected") throw productResult.reason;
-      const categoryResponse: any = categoryResult.status === "fulfilled" ? categoryResult.value : null;
-      const productRows = productResult.value;
-      const categoryRows = Array.isArray(categoryResponse?.data) ? categoryResponse.data : [];
-      const flatten = (rows: any[], parentId: string | null = null): Category[] => rows.flatMap((row: any) => {
-        const current: Category = { id: String(row.id ?? ""), slug: String(row.slug ?? ""), label: String(row.name ?? ""), parentId };
-        return [current, ...flatten(Array.isArray(row.children) ? row.children : [], current.id)];
+    Promise.allSettled([fetchAllProducts(), publicApi.categories()])
+      .then(([productResult, categoryResult]) => {
+        if (productResult.status === "rejected") throw productResult.reason;
+        const categoryResponse: ApiRecord =
+          categoryResult.status === "fulfilled" ? categoryResult.value : null;
+        const productRows = productResult.value;
+        const categoryRows: ApiRecord[] = Array.isArray(categoryResponse?.data)
+          ? categoryResponse.data
+          : [];
+        const flatten = (rows: ApiRecord[], parentId: string | null = null): Category[] =>
+          rows.flatMap((row) => {
+            const current: Category = {
+              id: String(row.id ?? ""),
+              slug: String(row.slug ?? ""),
+              label: String(row.name ?? ""),
+              parentId,
+            };
+            return [
+              current,
+              ...flatten(Array.isArray(row.children) ? row.children : [], current.id),
+            ];
+          });
+        if (active) {
+          setProducts(
+            productRows
+              .filter((row) => row?.id != null && row?.name && row?.price != null)
+              .map((row) => toStoreProduct(row)),
+          );
+          setCategories(
+            flatten(categoryRows).filter((category) => category.slug && category.label),
+          );
+          setLoading(false);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setLoadError(error instanceof Error ? error.message : "Marketplace API unavailable");
+          setLoading(false);
+        }
       });
-      if (active) {
-        setProducts(productRows.filter((row: any) => row?.id != null && row?.name && row?.price != null).map((row: any) => toStoreProduct(row)));
-        setCategories(flatten(categoryRows).filter((category) => category.slug && category.label));
-        setLoading(false);
-      }
-    }).catch((error) => {
-      if (active) {
-        setLoadError(error instanceof Error ? error.message : "Marketplace API unavailable");
-        setLoading(false);
-      }
-    });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const results = useMemo(() => sortProducts(filterProducts(products, filters), sort), [filters, products, sort]);
+  useEffect(() => {
+    if (loading || loadError) return;
+    const availableCategoryIds = new Set(
+      categories
+        .filter((category) =>
+          products.some(
+            (product) => product.category === category.slug || product.category === category.id,
+          ),
+        )
+        .map((category) => category.slug),
+    );
+    setFilters((current) => {
+      const nextCategories = current.categories.filter((category) =>
+        availableCategoryIds.has(category),
+      );
+      return nextCategories.length === current.categories.length
+        ? current
+        : { ...current, categories: nextCategories };
+    });
+  }, [categories, loadError, loading, products]);
+
+  const results = useMemo(
+    () => sortProducts(filterProducts(products, filters), sort),
+    [filters, products, sort],
+  );
   const activePill = pillFromFilters(filters);
   const filterCount = activeFilterCount(filters);
 
@@ -133,23 +358,41 @@ function Index() {
         />
 
         <main>
-          <HeroBanner onShopNow={scrollToProducts} product={products[0]} />
+          <HeroBanner product={products[0]} />
+          <CategoryRibbon categories={categories} activePill={activePill} onSelect={selectPill} />
+          <FeaturedCategories categories={categories} products={products} onSelect={selectPill} />
 
-          <section id="products" className="mx-auto max-w-7xl scroll-mt-36 px-4 pt-10">
+          <section
+            id="products"
+            className="mx-auto max-w-7xl scroll-mt-24 px-4 pt-2 sm:px-6 sm:pt-1"
+          >
             <div className="flex gap-6">
-              <aside className="sticky top-36 hidden h-fit w-64 shrink-0 rounded-2xl border border-border bg-card p-5 shadow-card lg:block">
-                <FilterPanel filters={filters} onChange={setFilters} categories={categories} products={products} />
+              <aside className="sticky top-20 hidden h-fit w-[220px] shrink-0 rounded-2xl border border-border bg-card p-4 shadow-card xl:block">
+                <FilterPanel
+                  filters={filters}
+                  onChange={setFilters}
+                  categories={categories}
+                  products={products}
+                />
               </aside>
 
               <div className="min-w-0 flex-1">
                 <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                   <div>
-                    <h2 className="text-2xl font-extrabold text-foreground sm:text-3xl">{heading}</h2>
+                    <h2 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+                      {heading}
+                    </h2>
                     <p className="text-sm text-muted-foreground">
-                      {results.length} {results.length === 1 ? "product" : "products"}
+                      {results.length} {results.length === 1 ? "product" : "products"} in the live
+                      catalog
                       {filters.query.trim() && (
                         <>
-                          {" "}for “<span className="font-semibold text-foreground">{filters.query.trim()}</span>”
+                          {" "}
+                          for “
+                          <span className="font-semibold text-foreground">
+                            {filters.query.trim()}
+                          </span>
+                          ”
                         </>
                       )}
                     </p>
@@ -157,7 +400,7 @@ function Index() {
                   <div className="flex items-center gap-2">
                     <Sheet>
                       <SheetTrigger asChild>
-                        <Button variant="outline" className="h-10 rounded-full bg-card lg:hidden">
+                        <Button variant="outline" className="h-10 rounded-full bg-card xl:hidden">
                           <SlidersHorizontal /> Filters
                           {filterCount > 0 && (
                             <span className="grid size-5 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
@@ -166,14 +409,27 @@ function Index() {
                           )}
                         </Button>
                       </SheetTrigger>
-                      <SheetContent side="left" className="w-[85%] overflow-y-auto bg-card">
+                      <SheetContent
+                        side="left"
+                        className="w-[85%] overflow-y-auto bg-card xl:hidden"
+                      >
                         <SheetTitle className="sr-only">Filters</SheetTitle>
-                        <SheetDescription className="sr-only">Narrow down products</SheetDescription>
-                        <FilterPanel filters={filters} onChange={setFilters} categories={categories} products={products} />
+                        <SheetDescription className="sr-only">
+                          Narrow down products
+                        </SheetDescription>
+                        <FilterPanel
+                          filters={filters}
+                          onChange={setFilters}
+                          categories={categories}
+                          products={products}
+                        />
                       </SheetContent>
                     </Sheet>
                     <Select value={sort} onValueChange={(v) => setSort(v as SortId)}>
-                      <SelectTrigger className="h-10 w-[190px] rounded-full bg-card" aria-label="Sort by">
+                      <SelectTrigger
+                        className="h-10 w-[190px] rounded-full bg-card"
+                        aria-label="Sort by"
+                      >
                         <span className="text-muted-foreground">Sort:</span>
                         <SelectValue />
                       </SelectTrigger>
@@ -188,21 +444,41 @@ function Index() {
                   </div>
                 </div>
 
-                {loading ? <div className="rounded-2xl border border-border bg-card px-6 py-16 text-center text-sm text-muted-foreground">Loading products from the marketplace…</div> : loadError ? (
-                  <div className="rounded-2xl border border-destructive/30 bg-card px-6 py-12 text-center"><h3 className="text-xl font-extrabold">Marketplace unavailable</h3><p className="mt-2 text-sm text-muted-foreground">{loadError}</p><Button variant="brand" className="mt-4" onClick={() => window.location.reload()}>Retry</Button></div>
+                {loading ? (
+                  <div className="rounded-2xl border border-border bg-card px-6 py-16 text-center text-sm text-muted-foreground">
+                    Loading products from the marketplace…
+                  </div>
+                ) : loadError ? (
+                  <div className="rounded-2xl border border-destructive/30 bg-card px-6 py-12 text-center">
+                    <h3 className="text-xl font-extrabold">Marketplace unavailable</h3>
+                    <p className="mt-2 text-sm text-muted-foreground">{loadError}</p>
+                    <Button
+                      variant="brand"
+                      className="mt-4"
+                      onClick={() => window.location.reload()}
+                    >
+                      Retry
+                    </Button>
+                  </div>
                 ) : results.length === 0 ? (
-                  <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
-                    <SearchX className="size-10 text-muted-foreground" />
-                    <h3 className="text-xl font-extrabold text-foreground">No products match</h3>
+                  <section
+                    key="empty-results"
+                    className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center"
+                    aria-live="polite"
+                  >
+                    <h3 className="text-xl font-extrabold text-foreground">0 matches found</h3>
                     <p className="max-w-sm text-sm text-muted-foreground">
                       Try a different search or remove a few filters to see more styles.
                     </p>
                     <Button variant="brand" onClick={() => setFilters(EMPTY_FILTERS)}>
                       Reset filters
                     </Button>
-                  </div>
+                  </section>
                 ) : (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+                  <div
+                    key="product-results"
+                    className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4"
+                  >
                     {results.map((p) => (
                       <ProductCard key={p.id} product={p} />
                     ))}
@@ -211,6 +487,7 @@ function Index() {
               </div>
             </div>
           </section>
+          <HomeTrust />
         </main>
 
         <SiteFooter />

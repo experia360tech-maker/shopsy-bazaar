@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { API_ORIGIN, api, clearToken, getToken, type ApiRecord } from "@/lib/api";
+import { api, clearToken, getToken, type ApiRecord } from "@/lib/api";
 
 export type PortalPanel = "admin" | "vendor";
 export type PortalUser = ApiRecord & {
@@ -487,13 +487,6 @@ export function PortalFrame({
                 </Link>
               ))}
             </nav>
-            <div className="absolute inset-x-3 bottom-4 rounded-xl border border-border bg-background p-3 text-xs text-muted-foreground">
-              <div className="mb-1 flex items-center gap-2 font-bold text-foreground">
-                <Activity className="size-4 text-primary" />
-                Connected API
-              </div>
-              {API_ORIGIN}
-            </div>
           </aside>
           <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">

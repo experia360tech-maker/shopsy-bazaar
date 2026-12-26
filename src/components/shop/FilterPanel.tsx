@@ -63,6 +63,9 @@ export function FilterPanel({ filters, onChange, categories, products }: FilterP
     if (product.category) acc[product.category] = (acc[product.category] ?? 0) + 1;
     return acc;
   }, {});
+  const availableCategories = categories.filter(
+    (category) => (countByCategory[category.slug] ?? countByCategory[category.id] ?? 0) > 0,
+  );
   const toggleCategory = (id: CategoryId) =>
     onChange({
       ...filters,
@@ -80,7 +83,6 @@ export function FilterPanel({ filters, onChange, categories, products }: FilterP
     });
 
   const count = activeFilterCount(filters);
-
   return (
     <div>
       <div className="flex items-center justify-between pb-2">
@@ -97,31 +99,44 @@ export function FilterPanel({ filters, onChange, categories, products }: FilterP
       </div>
 
       <Section title="Category">
-        <ul className="space-y-2.5">
-          {categories.map((c) => {
+        <div className="scrollbar-none flex gap-2 overflow-x-auto pb-1">
+          {availableCategories.map((c) => {
             const id = `cat-${c.slug}`;
             return (
-              <li key={c.slug} className="flex items-center gap-2.5">
+              <label
+                key={c.slug}
+                htmlFor={id}
+                className={cn(
+                  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold transition",
+                  filters.categories.includes(c.slug)
+                    ? "border-primary bg-primary-soft text-primary"
+                    : "border-border bg-card text-foreground hover:border-primary/50",
+                )}
+              >
                 <Checkbox
                   id={id}
                   checked={filters.categories.includes(c.slug)}
                   onCheckedChange={() => toggleCategory(c.slug)}
-                  className="border-input data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+                  className="sr-only"
                 />
-                <label htmlFor={id} className="flex-1 cursor-pointer text-sm text-foreground">
-                  {c.label}
-                </label>
-                <span className="text-xs text-muted-foreground">{countByCategory[c.slug] ?? 0}</span>
-              </li>
+                {c.label}
+                <span className="text-[10px] text-muted-foreground">
+                  {countByCategory[c.slug] ?? countByCategory[c.id] ?? 0}
+                </span>
+              </label>
             );
           })}
-        </ul>
+        </div>
       </Section>
 
       <Section title="Price">
         <div className="flex flex-wrap gap-2">
           {PRICE_RANGES.map((r) => (
-            <Chip key={r.id} active={filters.priceRanges.includes(r.id)} onClick={() => togglePrice(r.id)}>
+            <Chip
+              key={r.id}
+              active={filters.priceRanges.includes(r.id)}
+              onClick={() => togglePrice(r.id)}
+            >
               {r.label}
             </Chip>
           ))}
@@ -134,7 +149,9 @@ export function FilterPanel({ filters, onChange, categories, products }: FilterP
             <Chip
               key={r}
               active={filters.minRating === r}
-              onClick={() => onChange({ ...filters, minRating: filters.minRating === r ? null : r })}
+              onClick={() =>
+                onChange({ ...filters, minRating: filters.minRating === r ? null : r })
+              }
             >
               {r.toFixed(1)}
               <Star className="size-3 fill-marigold text-marigold" /> & above

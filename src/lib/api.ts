@@ -301,11 +301,22 @@ export function toStoreProduct(
               : Number(variant.price)
             : Number(variant.compare_at_price),
         inStock: typeof variant.in_stock === "boolean" ? variant.in_stock : stock > 0,
+        stock: variant.stock == null || !Number.isFinite(stock) ? undefined : stock,
         image: String(variant.image || variant.primary_image?.url || ""),
       },
     ];
   });
   const stock = Number(raw.stock ?? 0);
+  const images = [
+    raw.primary_image?.url,
+    ...(Array.isArray(raw.images)
+      ? raw.images.map((image: ApiRecord) =>
+          typeof image === "string" ? image : image?.url || image?.image_url || image?.path,
+        )
+      : []),
+    raw.image_url,
+    raw.image,
+  ].filter((image): image is string => typeof image === "string" && image.length > 0);
   return {
     id: String(raw.id),
     slug: String(raw.slug || ""),
@@ -319,9 +330,9 @@ export function toStoreProduct(
     mrp: Number(raw.compare_at_price ?? raw.price ?? 0),
     rating: Number(raw.rating_avg ?? raw.rating_average ?? raw.rating ?? 0),
     reviews: Number(raw.rating_count ?? raw.reviews_count ?? 0),
-    image: String(
-      raw.image || raw.image_url || raw.primary_image?.url || raw.images?.[0]?.url || "",
-    ),
+    image: String(raw.image || raw.image_url || raw.primary_image?.url || images[0] || ""),
+    images: [...new Set(images)],
+    stock: raw.stock == null || !Number.isFinite(stock) ? undefined : stock,
     fabric: String(raw.material || raw.brand || categoryNames[String(raw.category_id)] || ""),
     details: String(raw.description || "")
       .split("\n")

@@ -16,6 +16,7 @@ export interface ProductVariant {
   price?: number | undefined;
   mrp?: number | undefined;
   inStock: boolean;
+  stock?: number | undefined;
   image?: string;
 }
 
@@ -31,6 +32,8 @@ export interface Product {
   rating: number;
   reviews: number;
   image: string;
+  images?: string[];
+  stock?: number | undefined;
   fabric: string;
   details: string[];
   sizes: string[];

@@ -1,11 +1,10 @@
-import { Heart, LogIn, LogOut, Search, ShoppingBag, Store, X } from "lucide-react";
+import { ChevronDown, Heart, LogIn, LogOut, Search, ShoppingBag, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { useShop } from "@/hooks/use-shop";
 import type { Category } from "@/lib/catalog";
-import { cn } from "@/lib/utils";
 import { authApi, clearToken, getToken, type ApiRecord } from "@/lib/api";
 
 export type PillId = string;
@@ -23,7 +22,7 @@ function CounterBadge({ count }: { count: number }) {
   return (
     <span
       key={count}
-      className="animate-pop absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-marigold px-1 text-[11px] font-extrabold leading-5 text-marigold-foreground ring-2 ring-card"
+      className="animate-pop absolute -right-1 -top-1 grid min-w-[17px] place-items-center rounded-full bg-primary px-1 text-[10px] font-extrabold leading-[17px] text-primary-foreground ring-2 ring-white"
     >
       {count > 99 ? "99+" : count}
     </span>
@@ -32,26 +31,21 @@ function CounterBadge({ count }: { count: number }) {
 
 export function Logo() {
   return (
-    <a href="/" className="flex shrink-0 items-center gap-2" aria-label="Shopsy Bazaar home">
-      <span className="grid size-9 place-items-center rounded-xl bg-hero font-display text-lg font-extrabold text-primary-foreground shadow-brand">
+    <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="Shopsy Bazaar home">
+      <span className="grid size-8 place-items-center rounded-full bg-hero font-display text-base font-extrabold text-primary-foreground shadow-brand sm:size-9 sm:text-lg">
         S
       </span>
-      <span className="font-display text-xl font-extrabold leading-none tracking-tight text-primary sm:text-2xl">
+      <span className="font-display text-lg font-extrabold leading-none tracking-tight text-foreground sm:text-xl">
         shopsy<span className="text-marigold-deep">bazaar</span>
       </span>
-    </a>
+    </Link>
   );
 }
 
-export function SiteHeader({
-  query,
-  onQueryChange,
-  activePill,
-  onPillSelect,
-  categories,
-}: SiteHeaderProps) {
+export function SiteHeader({ query, onQueryChange, onPillSelect, categories }: SiteHeaderProps) {
   const { totals, wishlist, setCartOpen, setWishlistOpen } = useShop();
   const [account, setAccount] = useState<ApiRecord | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
     if (getToken())
@@ -68,7 +62,7 @@ export function SiteHeader({
     try {
       if (getToken()) await authApi.logout();
     } catch {
-      /* A stale token is cleared locally below. */
+      /* Clear stale local session below. */
     }
     clearToken();
     setAccount(null);
@@ -78,27 +72,27 @@ export function SiteHeader({
   const searchBox = (
     <form
       role="search"
-      onSubmit={(e) => {
-        e.preventDefault();
+      onSubmit={(event) => {
+        event.preventDefault();
         document.getElementById("products")?.scrollIntoView({ behavior: "smooth" });
       }}
       className="relative w-full"
     >
-      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
+      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[17px] -translate-y-1/2 text-muted-foreground" />
       <input
         type="search"
         value={query}
-        onChange={(e) => onQueryChange(e.target.value)}
-        placeholder="Search products"
+        onChange={(event) => onQueryChange(event.target.value)}
+        placeholder="Search the marketplace"
         aria-label="Search products"
-        className="h-11 w-full rounded-lg border border-input bg-card pl-10 pr-10 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/10 [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-full border border-border bg-white pl-10 pr-10 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/10 [&::-webkit-search-cancel-button]:hidden"
       />
       {query && (
         <button
           type="button"
           onClick={() => onQueryChange("")}
           aria-label="Clear search"
-          className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-1 text-muted-foreground hover:bg-muted"
+          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted"
         >
           <X className="size-4" />
         </button>
@@ -107,114 +101,155 @@ export function SiteHeader({
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85">
-      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 lg:gap-8">
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-white/95 shadow-[0_2px_10px_#21102a0a] backdrop-blur">
+      <div className="mx-auto flex h-[62px] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-6">
         <Logo />
-        <div className="hidden flex-1 md:block md:max-w-xl">{searchBox}</div>
-        <nav className="ml-auto flex items-center gap-1 sm:gap-2" aria-label="Account">
-          {account ? (
-            <>
-              {account.role === "super_admin" || account.role === "admin" ? (
-                <Link
-                  to="/admin/$section"
-                  params={{ section: "dashboard" }}
-                  className="hidden rounded-lg px-2 py-2 text-xs font-semibold text-foreground hover:bg-accent lg:inline"
-                >
-                  Admin portal
-                </Link>
-              ) : account.role === "vendor" ? (
-                <Link
-                  to="/vendor/$section"
-                  params={{ section: "dashboard" }}
-                  className="hidden rounded-lg px-2 py-2 text-xs font-semibold text-foreground hover:bg-accent lg:inline"
-                >
-                  Vendor portal
-                </Link>
-              ) : null}
-              <button
-                type="button"
-                onClick={signOut}
-                className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-foreground hover:bg-accent sm:px-3"
-              >
-                <LogOut className="size-4" />
-                <span className="hidden sm:inline">
-                  {account.first_name || account.name || "Account"} · Sign out
-                </span>
-              </button>
-            </>
-          ) : (
-            <Link
-              to="/login"
-              className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-foreground hover:bg-accent sm:px-3"
-            >
-              <LogIn className="size-4" />
-              <span className="hidden sm:inline">Sign in</span>
-            </Link>
-          )}
+        <nav className="ml-2 hidden items-center gap-1 xl:flex" aria-label="Main navigation">
           <Link
-            to="/vendor"
-            className="hidden cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition hover:bg-accent hover:text-primary lg:flex"
+            to="/"
+            className="rounded-full bg-primary/10 px-3.5 py-2 text-xs font-bold text-primary"
           >
-            <Store className="size-[18px]" /> Become a Supplier
+            Home
           </Link>
-          <span className="hidden h-6 w-px bg-border lg:block" />
+          <a
+            href="#products"
+            className="rounded-full px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted"
+          >
+            Products
+          </a>
+          <details className="group relative">
+            <summary className="flex cursor-pointer list-none items-center gap-1 rounded-full px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted">
+              Categories <ChevronDown className="size-3.5 transition group-open:rotate-180" />
+            </summary>
+            <div className="absolute left-0 top-full z-50 mt-2 grid min-w-52 gap-1 rounded-2xl border border-border bg-white p-2 shadow-xl">
+              {categories.length ? (
+                categories.slice(0, 8).map((category) => (
+                  <button
+                    key={category.slug}
+                    type="button"
+                    onClick={() => onPillSelect(category.slug)}
+                    className="rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-primary/5 hover:text-primary"
+                  >
+                    {category.label}
+                  </button>
+                ))
+              ) : (
+                <p className="px-3 py-2 text-xs text-muted-foreground">
+                  Categories will appear when the catalog loads.
+                </p>
+              )}
+            </div>
+          </details>
+        </nav>
+
+        <div className="hidden min-w-0 flex-1 lg:block xl:max-w-[260px]">{searchBox}</div>
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+          <button
+            type="button"
+            onClick={() => setSearchOpen((open) => !open)}
+            aria-label={searchOpen ? "Close search" : "Open search"}
+            className="grid size-9 place-items-center rounded-full text-foreground hover:bg-muted lg:hidden"
+          >
+            <Search className="size-[18px]" />
+          </button>
           <button
             type="button"
             onClick={() => setWishlistOpen(true)}
-            className="flex cursor-pointer flex-col items-center gap-0.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-foreground transition hover:bg-accent hover:text-primary"
+            aria-label={`Wishlist${wishlist.length ? `, ${wishlist.length} items` : ""}`}
+            className="relative grid size-9 place-items-center rounded-full text-foreground hover:bg-muted"
           >
-            <span className="relative">
-              <Heart className="size-5" />
-              <CounterBadge count={wishlist.length} />
-            </span>
-            <span className="hidden sm:block">Wishlist</span>
+            <Heart className="size-[19px]" />
+            <CounterBadge count={wishlist.length} />
           </button>
           <button
             type="button"
             onClick={() => setCartOpen(true)}
-            className="flex cursor-pointer flex-col items-center gap-0.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-foreground transition hover:bg-accent hover:text-primary"
+            aria-label={`Cart${totals.itemCount ? `, ${totals.itemCount} items` : ""}`}
+            className="relative grid size-9 place-items-center rounded-full text-foreground hover:bg-muted"
           >
-            <span className="relative">
-              <ShoppingBag className="size-5" />
-              <CounterBadge count={totals.itemCount} />
-            </span>
-            <span className="hidden sm:block">Cart</span>
+            <ShoppingBag className="size-[19px]" />
+            <CounterBadge count={totals.itemCount} />
           </button>
-        </nav>
-      </div>
-
-      <div className="px-4 pb-3 md:hidden">{searchBox}</div>
-
-      <div className="border-t border-border/70">
-        <div className="scrollbar-none mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-2.5">
-          {[
-            { id: "all", label: "All" },
-            ...categories.map((category) => ({ id: category.slug, label: category.label })),
-            { id: "under-299", label: "Under ₹299" },
-          ].map((pill) => {
-            const active = activePill === pill.id;
-            const isBudget = pill.id === "under-299";
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => onPillSelect(pill.id)}
-                aria-pressed={active}
-                className={cn(
-                  "shrink-0 cursor-pointer rounded-full border px-4 py-1.5 text-sm font-semibold transition-all",
-                  active
-                    ? "border-primary bg-primary text-primary-foreground shadow-brand"
-                    : isBudget
-                      ? "border-marigold bg-marigold-soft text-foreground hover:bg-marigold"
-                      : "border-border bg-card text-foreground hover:border-primary/50 hover:text-primary",
-                )}
-              >
-                {pill.label}
-              </button>
-            );
-          })}
+          <span className="mx-1 hidden h-7 w-px bg-border sm:block" />
+          {account ? (
+            <>
+              {account.role === "customer" && (
+                <Link
+                  to="/profile"
+                  className="grid size-9 place-items-center rounded-full text-foreground hover:bg-muted sm:hidden"
+                  aria-label="My profile"
+                >
+                  <UserRound className="size-[19px]" />
+                </Link>
+              )}
+              <div className="group relative hidden sm:block">
+                <button
+                  type="button"
+                  className="flex items-center gap-2 rounded-full px-2 py-1.5 text-left hover:bg-muted"
+                  aria-label="Account menu"
+                >
+                  <span className="grid size-8 place-items-center rounded-full border border-border bg-white text-foreground">
+                    <UserRound className="size-4" />
+                  </span>
+                  <span className="hidden max-w-32 leading-tight lg:block">
+                    <span className="block truncate text-xs font-bold">
+                      {account.first_name || account.name || "Account"}
+                    </span>
+                    <span className="block truncate text-[10px] text-muted-foreground">
+                      {account.email || "Signed in"}
+                    </span>
+                  </span>
+                  <ChevronDown className="hidden size-3.5 lg:block" />
+                </button>
+                <div className="invisible absolute right-0 top-full z-50 mt-1 min-w-48 translate-y-1 rounded-xl border border-border bg-white p-2 opacity-0 shadow-xl transition group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
+                  {account.role === "customer" && (
+                    <Link
+                      to="/profile"
+                      className="block rounded-lg px-3 py-2 text-sm hover:bg-muted"
+                    >
+                      My profile
+                    </Link>
+                  )}
+                  {(account.role === "admin" || account.role === "super_admin") && (
+                    <Link
+                      to="/admin/$section"
+                      params={{ section: "dashboard" }}
+                      className="block rounded-lg px-3 py-2 text-sm hover:bg-muted"
+                    >
+                      Admin dashboard
+                    </Link>
+                  )}
+                  {account.role === "vendor" && (
+                    <Link
+                      to="/vendor/$section"
+                      params={{ section: "dashboard" }}
+                      className="block rounded-lg px-3 py-2 text-sm hover:bg-muted"
+                    >
+                      Vendor dashboard
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={signOut}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+                  >
+                    <LogOut className="size-4" /> Sign out
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <Link
+              to="/login"
+              className="grid size-9 place-items-center rounded-full text-foreground hover:bg-muted"
+              aria-label="Sign in"
+            >
+              <LogIn className="size-[19px]" />
+            </Link>
+          )}
         </div>
       </div>
+      {searchOpen && <div className="border-t border-border px-4 py-2 lg:hidden">{searchBox}</div>}
     </header>
   );
 }
