@@ -2,7 +2,7 @@ import { Star } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
-import { CATEGORIES, PRODUCTS, type CategoryId } from "@/lib/catalog";
+import type { Category, CategoryId, Product } from "@/lib/catalog";
 import {
   activeFilterCount,
   DISCOUNT_OPTIONS,
@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
 interface FilterPanelProps {
   filters: Filters;
   onChange: (next: Filters) => void;
+  categories: Category[];
+  products: Product[];
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -56,12 +58,11 @@ function Chip({
   );
 }
 
-const countByCategory = PRODUCTS.reduce<Record<string, number>>((acc, p) => {
-  acc[p.category] = (acc[p.category] ?? 0) + 1;
-  return acc;
-}, {});
-
-export function FilterPanel({ filters, onChange }: FilterPanelProps) {
+export function FilterPanel({ filters, onChange, categories, products }: FilterPanelProps) {
+  const countByCategory = products.reduce<Record<string, number>>((acc, product) => {
+    if (product.category) acc[product.category] = (acc[product.category] ?? 0) + 1;
+    return acc;
+  }, {});
   const toggleCategory = (id: CategoryId) =>
     onChange({
       ...filters,
@@ -97,20 +98,20 @@ export function FilterPanel({ filters, onChange }: FilterPanelProps) {
 
       <Section title="Category">
         <ul className="space-y-2.5">
-          {CATEGORIES.map((c) => {
-            const id = `cat-${c.id}`;
+          {categories.map((c) => {
+            const id = `cat-${c.slug}`;
             return (
-              <li key={c.id} className="flex items-center gap-2.5">
+              <li key={c.slug} className="flex items-center gap-2.5">
                 <Checkbox
                   id={id}
-                  checked={filters.categories.includes(c.id)}
-                  onCheckedChange={() => toggleCategory(c.id)}
+                  checked={filters.categories.includes(c.slug)}
+                  onCheckedChange={() => toggleCategory(c.slug)}
                   className="border-input data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
                 />
                 <label htmlFor={id} className="flex-1 cursor-pointer text-sm text-foreground">
                   {c.label}
                 </label>
-                <span className="text-xs text-muted-foreground">{countByCategory[c.id] ?? 0}</span>
+                <span className="text-xs text-muted-foreground">{countByCategory[c.slug] ?? 0}</span>
               </li>
             );
           })}

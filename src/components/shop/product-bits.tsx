@@ -41,9 +41,7 @@ export function PriceBlock({ product, size = "md" }: { product: Product; size?: 
       >
         {formatINR(product.price)}
       </span>
-      <span className={cn("text-muted-foreground line-through", size === "lg" ? "text-base" : "text-xs")}>
-        {formatINR(product.mrp)}
-      </span>
+      {product.mrp > product.price && <span className={cn("text-muted-foreground line-through", size === "lg" ? "text-base" : "text-xs")}>{formatINR(product.mrp)}</span>}
       {off > 0 && (
         <span className={cn("font-bold text-success", size === "lg" ? "text-base" : "text-xs")}>
           {off}% off
@@ -57,19 +55,6 @@ export function FreeDeliveryPill() {
   return (
     <span className="inline-flex w-fit items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
       Free Delivery
-    </span>
-  );
-}
-
-export function LowestPriceBadge({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-md bg-marigold-gradient px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-marigold-foreground shadow-sm",
-        className,
-      )}
-    >
-      Lowest Price
     </span>
   );
 }

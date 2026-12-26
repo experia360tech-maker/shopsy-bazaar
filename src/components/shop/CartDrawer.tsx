@@ -1,434 +1,131 @@
-import {
-  ArrowLeft,
-  Banknote,
-  CheckCircle2,
-  Loader2,
-  Minus,
-  PartyPopper,
-  Plus,
-  ShieldCheck,
-  ShoppingBag,
-  Smartphone,
-  Trash2,
-} from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { ArrowLeft, Loader2, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { customerApi, getToken, type ApiRecord } from "@/lib/api";
+import { formatINR, MAX_QTY_PER_LINE } from "@/lib/shop";
 import { useShop } from "@/hooks/use-shop";
-import {
-  formatINR,
-  isValidPhone,
-  isValidPincode,
-  isValidUpiId,
-  MAX_QTY_PER_LINE,
-  type CartTotals,
-} from "@/lib/shop";
-import { cn } from "@/lib/utils";
 
-type Step = "cart" | "address" | "payment" | "success";
-type PayMethod = "cod" | "upi";
+type Step = "cart" | "address" | "review" | "success";
+const EMPTY_ADDRESS = { label: "Home", full_name: "", phone: "", address_line1: "", address_line2: "", city: "", state: "", postal_code: "", country: "India" };
 
-interface Address {
-  name: string;
-  phone: string;
-  pincode: string;
-  house: string;
-  city: string;
+function responseRows(response: ApiRecord): ApiRecord[] {
+  return Array.isArray(response?.data) ? response.data : [];
 }
-
-const EMPTY_ADDRESS: Address = { name: "", phone: "", pincode: "", house: "", city: "" };
-
-const STEPS: { id: Exclude<Step, "success">; label: string }[] = [
-  { id: "cart", label: "Cart" },
-  { id: "address", label: "Address" },
-  { id: "payment", label: "Payment" },
-];
-
-function Stepper({ step }: { step: Step }) {
-  const idx = STEPS.findIndex((s) => s.id === step);
-  return (
-    <ol className="flex items-center gap-2 text-xs font-bold">
-      {STEPS.map((s, i) => (
-        <li key={s.id} className="flex flex-1 items-center gap-2">
-          <span
-            className={cn(
-              "grid size-6 shrink-0 place-items-center rounded-full",
-              i <= idx ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
-            )}
-          >
-            {i + 1}
-          </span>
-          <span className={i <= idx ? "text-foreground" : "text-muted-foreground"}>{s.label}</span>
-          {i < STEPS.length - 1 && (
-            <span className={cn("h-0.5 flex-1 rounded", i < idx ? "bg-primary" : "bg-border")} />
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function PriceSummary({ totals }: { totals: CartTotals }) {
-  return (
-    <div className="space-y-2 text-sm">
-      <p className="font-bold text-foreground">Price Details ({totals.itemCount} items)</p>
-      <div className="flex justify-between text-muted-foreground">
-        <span>Total MRP</span>
-        <span>{formatINR(totals.mrpTotal)}</span>
-      </div>
-      <div className="flex justify-between text-muted-foreground">
-        <span>Discount on MRP</span>
-        <span className="font-semibold text-success">−{formatINR(totals.savings)}</span>
-      </div>
-      <div className="flex justify-between text-muted-foreground">
-        <span>Delivery Charges</span>
-        <span className="font-semibold text-success">FREE</span>
-      </div>
-      <div className="flex justify-between border-t border-dashed border-border pt-2 text-base font-extrabold text-foreground">
-        <span>Order Total</span>
-        <span>{formatINR(totals.total)}</span>
-      </div>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <label className="block space-y-1">
-      <span className="text-xs font-bold text-foreground">{label}</span>
-      {children}
-      {error && <span className="block text-xs font-semibold text-destructive">{error}</span>}
-    </label>
-  );
-}
-
-const inputCls =
-  "h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/10";
 
 export function CartDrawer() {
-  const { lines, totals, setQty, removeLine, clearCart, cartOpen, setCartOpen } = useShop();
+  const { lines, totals, setQty, removeLine, reloadCart, cartOpen, setCartOpen } = useShop();
   const [step, setStep] = useState<Step>("cart");
-  const [address, setAddress] = useState<Address>(EMPTY_ADDRESS);
-  const [addrErrors, setAddrErrors] = useState<Partial<Record<keyof Address, string>>>({});
-  const [method, setMethod] = useState<PayMethod>("cod");
-  const [upiId, setUpiId] = useState("");
-  const [upiError, setUpiError] = useState("");
-  const [placing, setPlacing] = useState(false);
-  const [order, setOrder] = useState<{ id: string; total: number; saved: number; method: PayMethod } | null>(
-    null,
-  );
+  const [addresses, setAddresses] = useState<ApiRecord[]>([]);
+  const [addressId, setAddressId] = useState<number | null>(null);
+  const [addressForm, setAddressForm] = useState(EMPTY_ADDRESS);
+  const [addingAddress, setAddingAddress] = useState(false);
+  const [coupon, setCoupon] = useState("");
+  const [quote, setQuote] = useState<ApiRecord | null>(null);
+  const [order, setOrder] = useState<ApiRecord | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const handleOpenChange = (open: boolean) => {
-    setCartOpen(open);
-    if (!open && step === "success") {
-      setStep("cart");
-      setOrder(null);
-    }
+  const openAddresses = async () => {
+    if (!getToken()) { toast.error("Sign in to continue to checkout"); return; }
+    setBusy(true);
+    try {
+      const response = await customerApi.addresses() as ApiRecord;
+      const rows = responseRows(response);
+      setAddresses(rows);
+      const preferred = rows.find((item) => item.is_default) || rows[0];
+      setAddressId(preferred?.id ? Number(preferred.id) : null);
+      setStep("address");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not load saved addresses"); }
+    finally { setBusy(false); }
   };
 
-  const submitAddress = () => {
-    const errs: Partial<Record<keyof Address, string>> = {};
-    if (address.name.trim().length < 2) errs.name = "Enter your full name";
-    if (!isValidPhone(address.phone)) errs.phone = "Enter a valid 10-digit mobile number";
-    if (!isValidPincode(address.pincode)) errs.pincode = "Enter a valid 6-digit pincode";
-    if (address.house.trim().length < 5) errs.house = "Enter house no. and street";
-    if (address.city.trim().length < 2) errs.city = "Enter your city";
-    setAddrErrors(errs);
-    if (Object.keys(errs).length === 0) setStep("payment");
+  const saveAddress = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const payload = Object.fromEntries(Object.entries(addressForm).filter(([, value]) => value.trim()));
+      const response = await customerApi.createAddress(payload) as ApiRecord;
+      const saved = response?.data || response;
+      setAddresses((current) => [...current, saved]);
+      setAddressId(Number(saved.id));
+      setAddingAddress(false);
+      toast.success("Address saved");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not save address"); }
+    finally { setBusy(false); }
   };
 
-  const placeOrder = () => {
-    if (method === "upi" && !isValidUpiId(upiId)) {
-      setUpiError("Enter a valid UPI ID, e.g. name@okaxis");
-      return;
-    }
-    setUpiError("");
-    setPlacing(true);
-    setTimeout(() => {
-      setOrder({
-        id: `SB${Date.now().toString().slice(-8)}`,
-        total: totals.total,
-        saved: totals.savings,
-        method,
-      });
-      clearCart();
-      setPlacing(false);
+  const preview = async () => {
+    if (!addressId) { toast.error("Choose or add a delivery address"); return; }
+    setBusy(true);
+    try {
+      const response = await customerApi.checkout({ address_id: addressId, coupon_code: coupon.trim() || undefined }) as ApiRecord;
+      const data = response?.data || response;
+      setQuote(data);
+      if (data.can_place_order === false || data.can_checkout === false) {
+        toast.error("Please resolve the checkout issues shown by the API");
+        return;
+      }
+      setStep("review");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not prepare checkout"); }
+    finally { setBusy(false); }
+  };
+
+  const placeOrder = async () => {
+    if (!addressId || !quote) return;
+    setBusy(true);
+    try {
+      const response = await customerApi.placeOrder({ address_id: addressId, payment_method: "cod", ...(coupon.trim() ? { coupon_code: coupon.trim() } : {}) }) as ApiRecord;
+      setOrder(response?.data || response);
+      await reloadCart();
       setStep("success");
-    }, 1400);
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Order could not be placed"); }
+    finally { setBusy(false); }
   };
 
-  const update = (k: keyof Address) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setAddress((a) => ({ ...a, [k]: e.target.value }));
+  const close = (open: boolean) => {
+    setCartOpen(open);
+    if (!open) { setStep("cart"); setQuote(null); setOrder(null); setAddingAddress(false); }
+  };
 
-  return (
-    <Sheet open={cartOpen} onOpenChange={handleOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 bg-background p-0 sm:max-w-md">
-        <div className="space-y-3 border-b border-border bg-card px-5 pb-4 pt-5">
-          <div className="flex items-center gap-2 pr-8">
-            {(step === "address" || step === "payment") && (
-              <button
-                type="button"
-                onClick={() => setStep(step === "payment" ? "address" : "cart")}
-                className="cursor-pointer rounded-full p-1 hover:bg-muted"
-                aria-label="Back"
-              >
-                <ArrowLeft className="size-5" />
-              </button>
-            )}
-            <SheetTitle className="font-display text-xl font-extrabold text-foreground">
-              {step === "success" ? "Order Placed" : step === "cart" ? "Your Cart" : step === "address" ? "Delivery Address" : "Payment"}
-            </SheetTitle>
-          </div>
-          <SheetDescription className="sr-only">Review items and check out</SheetDescription>
-          {step !== "success" && lines.length > 0 && <Stepper step={step} />}
+  const totalValue = quote?.total ?? quote?.total_amount ?? quote?.grand_total;
+  const orderTotal = totalValue == null ? null : Number(totalValue);
+  const selectedAddress = addresses.find((item) => Number(item.id) === addressId);
+
+  return <Sheet open={cartOpen} onOpenChange={close}>
+    <SheetContent className="flex w-full flex-col gap-0 bg-background p-0 sm:max-w-md">
+      <div className="space-y-3 border-b border-border bg-card px-5 pb-4 pt-5">
+        <div className="flex items-center gap-2 pr-8">
+          {step !== "cart" && step !== "success" && <button type="button" onClick={() => setStep(step === "review" ? "address" : "cart")} aria-label="Back" className="rounded-full p-1 hover:bg-muted"><ArrowLeft className="size-5" /></button>}
+          <SheetTitle className="font-display text-xl font-extrabold">{step === "success" ? "Order placed" : step === "address" ? "Delivery address" : step === "review" ? "Review checkout" : "Your cart"}</SheetTitle>
         </div>
-
-        {step === "success" && order ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-            <span className="grid size-20 place-items-center rounded-full bg-success-soft">
-              <CheckCircle2 className="size-11 text-success" />
-            </span>
-            <div>
-              <h3 className="text-2xl font-extrabold text-foreground">Yay! Order confirmed</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Order <span className="font-bold text-foreground">#{order.id}</span> will reach you in
-                4–6 days.
-              </p>
+        <SheetDescription>{step === "cart" ? "Cart items and totals come from your account." : "Checkout details are validated by the marketplace API."}</SheetDescription>
+      </div>
+      {step === "success" ? <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+        <h3 className="text-2xl font-extrabold">Order submitted</h3><p className="text-sm text-muted-foreground">Order {String(order?.order_number || order?.id || "")} was returned by the API.</p><Button variant="brand" onClick={() => close(false)}>Continue shopping</Button>
+      </div> : step === "cart" ? <>
+        <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+          {lines.length ? lines.map((line) => <article key={line.key} className="flex gap-3 rounded-xl bg-card p-3 shadow-card">
+            {line.product.image && <img src={line.product.image} alt={line.product.name} className="h-24 w-20 shrink-0 rounded-lg object-cover" />}
+            <div className="flex min-w-0 flex-1 flex-col"><p className="line-clamp-2 text-sm font-semibold">{line.product.name}</p>{line.size && <p className="text-xs text-muted-foreground">{line.size}</p>}<p className="mt-1 font-extrabold">{formatINR(line.product.price * line.qty)}</p>
+              <div className="mt-auto flex items-center justify-between pt-2"><div className="flex items-center rounded-full border border-border"><button type="button" onClick={() => setQty(line.key, line.qty - 1)} className="grid size-8 place-items-center" aria-label="Decrease quantity"><Minus className="size-3.5" /></button><span className="w-7 text-center text-sm font-bold">{line.qty}</span><button type="button" disabled={line.qty >= MAX_QTY_PER_LINE} onClick={() => setQty(line.key, line.qty + 1)} className="grid size-8 place-items-center disabled:opacity-40" aria-label="Increase quantity"><Plus className="size-3.5" /></button></div><button type="button" onClick={() => removeLine(line.key)} className="flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-destructive"><Trash2 className="size-3.5" /> Remove</button></div>
             </div>
-            <div className="w-full rounded-xl bg-card p-4 text-sm shadow-card">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Amount</span>
-                <span className="font-bold">{formatINR(order.total)}</span>
-              </div>
-              <div className="mt-1 flex justify-between">
-                <span className="text-muted-foreground">Payment</span>
-                <span className="font-bold">{order.method === "cod" ? "Cash on Delivery" : "UPI · Paid"}</span>
-              </div>
-              <div className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-success-soft py-2 font-bold text-success">
-                <PartyPopper className="size-4" /> You saved {formatINR(order.saved)}
-              </div>
-            </div>
-            <Button variant="brand" size="xl" className="w-full" onClick={() => handleOpenChange(false)}>
-              Continue Shopping
-            </Button>
-          </div>
-        ) : lines.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-            <span className="grid size-20 place-items-center rounded-full bg-primary-soft">
-              <ShoppingBag className="size-9 text-primary" />
-            </span>
-            <h3 className="text-xl font-extrabold text-foreground">Your cart is empty</h3>
-            <p className="text-sm text-muted-foreground">
-              Just relax, let us help you find some first-class products.
-            </p>
-            <Button variant="brand" size="xl" onClick={() => setCartOpen(false)}>
-              Start Shopping
-            </Button>
-          </div>
-        ) : (
-          <>
-            <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
-              {step === "cart" && (
-                <>
-                  <div className="flex items-center gap-2 rounded-xl bg-success-soft px-4 py-3 text-sm font-bold text-success">
-                    <PartyPopper className="size-4 shrink-0" />
-                    Yay! You're saving {formatINR(totals.savings)} on this order
-                  </div>
-                  <ul className="space-y-3">
-                    {lines.map((line) => (
-                      <li key={line.key} className="flex gap-3 rounded-xl bg-card p-3 shadow-card">
-                        <img
-                          src={line.product.image}
-                          alt={line.product.name}
-                          className="h-24 w-20 shrink-0 rounded-lg object-cover"
-                        />
-                        <div className="flex min-w-0 flex-1 flex-col">
-                          <p className="line-clamp-2 text-sm font-semibold text-foreground">
-                            {line.product.name}
-                          </p>
-                          <p className="text-xs text-muted-foreground">Size: {line.size}</p>
-                          <div className="mt-1 flex items-baseline gap-2">
-                            <span className="font-extrabold text-foreground">
-                              {formatINR(line.product.price * line.qty)}
-                            </span>
-                            <span className="text-xs text-muted-foreground line-through">
-                              {formatINR(line.product.mrp * line.qty)}
-                            </span>
-                          </div>
-                          <div className="mt-auto flex items-center justify-between pt-2">
-                            <div className="flex items-center rounded-full border border-border">
-                              <button
-                                type="button"
-                                onClick={() => setQty(line.key, line.qty - 1)}
-                                className="grid size-8 cursor-pointer place-items-center rounded-full hover:bg-muted"
-                                aria-label="Decrease quantity"
-                              >
-                                <Minus className="size-3.5" />
-                              </button>
-                              <span className="w-7 text-center text-sm font-bold tabular-nums">{line.qty}</span>
-                              <button
-                                type="button"
-                                onClick={() => setQty(line.key, line.qty + 1)}
-                                disabled={line.qty >= MAX_QTY_PER_LINE}
-                                className="grid size-8 cursor-pointer place-items-center rounded-full hover:bg-muted disabled:opacity-40"
-                                aria-label="Increase quantity"
-                              >
-                                <Plus className="size-3.5" />
-                              </button>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => removeLine(line.key)}
-                              className="flex cursor-pointer items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-destructive"
-                            >
-                              <Trash2 className="size-3.5" /> Remove
-                            </button>
-                          </div>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-
-              {step === "address" && (
-                <div className="space-y-3 rounded-xl bg-card p-4 shadow-card">
-                  <Field label="Full Name" error={addrErrors.name}>
-                    <input className={inputCls} value={address.name} onChange={update("name")} placeholder="Priya Sharma" />
-                  </Field>
-                  <Field label="Mobile Number" error={addrErrors.phone}>
-                    <input
-                      className={inputCls}
-                      value={address.phone}
-                      onChange={update("phone")}
-                      inputMode="numeric"
-                      maxLength={10}
-                      placeholder="10-digit mobile number"
-                    />
-                  </Field>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Field label="Pincode" error={addrErrors.pincode}>
-                      <input
-                        className={inputCls}
-                        value={address.pincode}
-                        onChange={update("pincode")}
-                        inputMode="numeric"
-                        maxLength={6}
-                        placeholder="560001"
-                      />
-                    </Field>
-                    <Field label="City" error={addrErrors.city}>
-                      <input className={inputCls} value={address.city} onChange={update("city")} placeholder="Bengaluru" />
-                    </Field>
-                  </div>
-                  <Field label="House No., Building, Street" error={addrErrors.house}>
-                    <input className={inputCls} value={address.house} onChange={update("house")} placeholder="12B, MG Road" />
-                  </Field>
-                </div>
-              )}
-
-              {step === "payment" && (
-                <div className="space-y-3">
-                  <div className="rounded-xl bg-card p-4 text-sm shadow-card">
-                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Deliver to</p>
-                    <p className="mt-1 font-bold text-foreground">
-                      {address.name} · {address.phone}
-                    </p>
-                    <p className="text-muted-foreground">
-                      {address.house}, {address.city} – {address.pincode}
-                    </p>
-                  </div>
-                  {(
-                    [
-                      { id: "cod", icon: Banknote, title: "Cash on Delivery", sub: "Pay in cash when your order arrives" },
-                      { id: "upi", icon: Smartphone, title: "UPI", sub: "Google Pay, PhonePe, Paytm & more" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setMethod(opt.id)}
-                      aria-pressed={method === opt.id}
-                      className={cn(
-                        "flex w-full cursor-pointer items-center gap-3 rounded-xl border-2 bg-card p-4 text-left outline-none transition focus-visible:ring-4 focus-visible:ring-primary/15",
-                        method === opt.id ? "border-primary shadow-brand" : "border-transparent shadow-card",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "grid size-10 place-items-center rounded-full",
-                          method === opt.id ? "bg-primary text-primary-foreground" : "bg-muted text-foreground",
-                        )}
-                      >
-                        <opt.icon className="size-5" />
-                      </span>
-                      <span className="flex-1">
-                        <span className="block font-bold text-foreground">{opt.title}</span>
-                        <span className="block text-xs text-muted-foreground">{opt.sub}</span>
-                      </span>
-                      <span
-                        className={cn(
-                          "size-5 rounded-full border-2",
-                          method === opt.id ? "border-[6px] border-primary" : "border-input",
-                        )}
-                      />
-                    </button>
-                  ))}
-                  {method === "upi" && (
-                    <Field label="UPI ID" error={upiError}>
-                      <input
-                        className={inputCls}
-                        value={upiId}
-                        onChange={(e) => setUpiId(e.target.value)}
-                        placeholder="yourname@okaxis"
-                      />
-                    </Field>
-                  )}
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <ShieldCheck className="size-4 text-success" /> 100% safe & secure payments
-                  </p>
-                </div>
-              )}
-
-              <div className="rounded-xl bg-card p-4 shadow-card">
-                <PriceSummary totals={totals} />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 border-t border-border bg-card px-5 py-4">
-              <div className="flex-1">
-                <p className="text-lg font-extrabold leading-tight text-foreground">{formatINR(totals.total)}</p>
-                <p className="text-xs font-semibold text-success">Saved {formatINR(totals.savings)}</p>
-              </div>
-              {step === "cart" && (
-                <Button variant="brand" size="xl" onClick={() => setStep("address")}>
-                  Continue
-                </Button>
-              )}
-              {step === "address" && (
-                <Button variant="brand" size="xl" onClick={submitAddress}>
-                  Continue to Payment
-                </Button>
-              )}
-              {step === "payment" && (
-                <Button variant="brand" size="xl" onClick={placeOrder} disabled={placing}>
-                  {placing ? <Loader2 className="animate-spin" /> : null}
-                  {placing ? "Placing…" : method === "upi" ? "Pay Now" : "Place Order"}
-                </Button>
-              )}
-            </div>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
-  );
+          </article>) : <div className="flex h-full flex-col items-center justify-center gap-3 text-center"><ShoppingBag className="size-10 text-primary" /><h3 className="text-xl font-extrabold">Your cart is empty</h3><p className="text-sm text-muted-foreground">Sign in and add a product to load your API cart.</p></div>}
+        </div>
+        {lines.length > 0 && <div className="space-y-3 border-t border-border bg-card px-5 py-4"><div className="flex justify-between text-sm"><span>Cart subtotal</span><strong>{formatINR(totals.subtotal)}</strong></div><Button variant="brand" className="w-full" disabled={busy} onClick={openAddresses}>{busy ? <Loader2 className="animate-spin" /> : null}Continue to checkout</Button></div>}
+      </> : step === "address" ? <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        {addresses.map((address) => <label key={address.id} className="flex cursor-pointer gap-3 rounded-xl border border-border bg-card p-4"><input type="radio" checked={addressId === Number(address.id)} onChange={() => setAddressId(Number(address.id))} /><span className="text-sm"><strong>{address.full_name}</strong><br />{address.address_line1}{address.address_line2 ? `, ${address.address_line2}` : ""}, {address.city}, {address.state} {address.postal_code}<br />{address.phone}</span></label>)}
+        {addingAddress ? <form onSubmit={saveAddress} className="space-y-3 rounded-xl bg-card p-4">{Object.entries(EMPTY_ADDRESS).map(([name]) => name !== "label" && <label key={name} className="block text-xs font-bold capitalize">{name.replaceAll("_", " ")}<input required={name !== "address_line2" && name !== "country"} value={addressForm[name as keyof typeof addressForm]} onChange={(event) => setAddressForm((current) => ({ ...current, [name]: event.target.value }))} className="mt-1 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm font-normal" /></label>)}<Button disabled={busy} type="submit">Save address</Button></form> : <Button variant="outline" className="w-full" onClick={() => setAddingAddress(true)}>Add address</Button>}
+        <label className="block text-sm font-semibold">Coupon code (optional)<input value={coupon} onChange={(event) => setCoupon(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-input bg-background px-3 font-normal" /></label>
+        <Button variant="brand" className="w-full" disabled={busy || !addressId} onClick={preview}>{busy ? <Loader2 className="animate-spin" /> : null}Preview checkout</Button>
+      </div> : <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="rounded-xl border border-border bg-card p-4 text-sm"><h3 className="mb-2 font-bold">Delivery address</h3><p>{selectedAddress?.full_name}</p><p>{selectedAddress?.address_line1}, {selectedAddress?.city}, {selectedAddress?.state} {selectedAddress?.postal_code}</p></div>
+        <div className="rounded-xl border border-border bg-card p-4"><h3 className="mb-2 font-bold">API checkout preview</h3><pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs">{JSON.stringify(quote, null, 2)}</pre></div>
+        <p className="text-sm text-muted-foreground">Payment method: Cash on delivery</p>
+        {orderTotal !== null && Number.isFinite(orderTotal) && <div className="border-t border-border pt-3"><div className="flex justify-between font-bold"><span>Server total</span><span>{formatINR(orderTotal)}</span></div></div>}
+        <Button variant="brand" className="w-full" disabled={busy} onClick={placeOrder}>{busy ? <Loader2 className="animate-spin" /> : null}Place order</Button>
+      </div>}
+    </SheetContent>
+  </Sheet>;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PRODUCTS, type Product } from "@/lib/catalog";
+import type { Product } from "@/lib/catalog";
 import {
   cartTotals,
   discountPercent,
@@ -9,10 +9,12 @@ import {
   isValidPhone,
   isValidPincode,
   isValidUpiId,
+  sortProducts,
 } from "@/lib/shop";
 
 const make = (over: Partial<Product>): Product => ({
   id: "x",
+  slug: "test-product",
   code: "SBX",
   name: "Test",
   category: "men",
@@ -26,29 +28,59 @@ const make = (over: Partial<Product>): Product => ({
   sizes: ["M"],
   supplier: "",
   freeDelivery: true,
+  inStock: true,
   ...over,
 });
 
 describe("price range filter", () => {
   const items = [
     make({ id: "a", price: 199 }),
+    make({ id: "decimal", price: 199.5 }),
     make({ id: "b", price: 200 }),
-    make({ id: "c", price: 499 }),
+    make({ id: "c", price: 499.99 }),
     make({ id: "d", price: 500 }),
   ];
   const ids = (ranges: ("under-199" | "200-499" | "500-plus")[]) =>
     filterProducts(items, { ...EMPTY_FILTERS, priceRanges: ranges }).map((p) => p.id);
 
-  it("Under ₹199 includes ₹199", () => expect(ids(["under-199"])).toEqual(["a"]));
-  it("₹200–₹499 includes both ends", () => expect(ids(["200-499"])).toEqual(["b", "c"]));
+  it("Under ₹200 includes decimal prices below ₹200", () => expect(ids(["under-199"])).toEqual(["a", "decimal"]));
+  it("₹200–₹499 includes decimal prices below ₹500", () => expect(ids(["200-499"])).toEqual(["b", "c"]));
   it("₹500+ starts at ₹500", () => expect(ids(["500-plus"])).toEqual(["d"]));
+});
+
+describe("category and discount filters", () => {
+  const items = [
+    make({ id: "ethnic", category: "women-ethnic", price: 50, mrp: 100 }),
+    make({ id: "western", category: "women-western", price: 80, mrp: 100 }),
+  ];
+
+  it("matches the selected API category slug", () => {
+    expect(filterProducts(items, { ...EMPTY_FILTERS, categories: ["women-western"] }).map((p) => p.id)).toEqual(["western"]);
+  });
+  it("applies selected categories as an OR filter", () => {
+    expect(filterProducts(items, { ...EMPTY_FILTERS, categories: ["women-ethnic", "women-western"] })).toHaveLength(2);
+  });
+  it("filters by the API compare-at price discount", () => {
+    expect(filterProducts(items, { ...EMPTY_FILTERS, minDiscount: 30 }).map((p) => p.id)).toEqual(["ethnic"]);
+  });
+});
+
+describe("sorting", () => {
+  const items = [make({ id: "b", price: 200, rating: 3, mrp: 400 }), make({ id: "a", price: 100, rating: 4, mrp: 200 })];
+  it("sorts API products by ascending and descending price", () => {
+    expect(sortProducts(items, "price-asc").map((p) => p.id)).toEqual(["a", "b"]);
+    expect(sortProducts(items, "price-desc").map((p) => p.id)).toEqual(["b", "a"]);
+  });
+  it("sorts API products by rating and discount", () => {
+    expect(sortProducts(items, "rating").map((p) => p.id)).toEqual(["a", "b"]);
+    expect(sortProducts(items, "discount").map((p) => p.id)).toEqual(["b", "a"]);
+  });
 });
 
 describe("Under ₹299 store", () => {
   it("only shows products priced ₹299 or less", () => {
-    const result = filterProducts(PRODUCTS, { ...EMPTY_FILTERS, maxPrice: 299 });
-    expect(result.length).toBeGreaterThan(0);
-    expect(result.every((p) => p.price <= 299)).toBe(true);
+    const result = filterProducts([make({ id: "low", price: 299 }), make({ id: "high", price: 300 })], { ...EMPTY_FILTERS, maxPrice: 299 });
+    expect(result.map((product) => product.id)).toEqual(["low"]);
   });
 });
 
@@ -65,8 +97,8 @@ describe("rating and discount filters", () => {
 
 describe("search by product code", () => {
   it("finds a product by its exact code", () => {
-    const result = filterProducts(PRODUCTS, { ...EMPTY_FILTERS, query: "sb3001" });
-    expect(result.map((p) => p.code)).toEqual(["SB3001"]);
+    const result = filterProducts([make({ id: "target", code: "SB3001" }), make({ id: "other", code: "SB3002" })], { ...EMPTY_FILTERS, query: "sb3001" });
+    expect(result.map((product) => product.code)).toEqual(["SB3001"]);
   });
 });
 

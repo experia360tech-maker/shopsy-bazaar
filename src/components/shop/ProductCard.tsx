@@ -3,10 +3,9 @@ import { Heart, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { defaultSize, useShop } from "@/hooks/use-shop";
 import type { Product } from "@/lib/catalog";
-import { BUDGET_STORE_MAX } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 
-import { FreeDeliveryPill, LowestPriceBadge, PriceBlock, RatingRow } from "./product-bits";
+import { FreeDeliveryPill, PriceBlock, RatingRow } from "./product-bits";
 
 export function ProductCard({ product }: { product: Product }) {
   const { isWishlisted, toggleWishlist, addToCart, openQuickView } = useShop();
@@ -22,13 +21,12 @@ export function ProductCard({ product }: { product: Product }) {
         className="relative block aspect-[4/5] w-full cursor-pointer overflow-hidden bg-muted text-left"
         aria-label={`Quick view ${product.name}`}
       >
-        <img
+        {product.image && <img
           src={product.image}
           alt={product.name}
           loading="lazy"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
-        {product.price <= BUDGET_STORE_MAX && <LowestPriceBadge className="absolute left-2 top-2" />}
+        />}
         <span className="absolute inset-x-0 bottom-0 translate-y-full bg-primary/90 py-2 text-center text-xs font-bold uppercase tracking-wider text-primary-foreground transition-transform duration-300 group-hover:translate-y-0">
           Quick View
         </span>
@@ -59,11 +57,12 @@ export function ProductCard({ product }: { product: Product }) {
         </h3>
         <PriceBlock product={product} />
         {product.freeDelivery && <FreeDeliveryPill />}
-        <RatingRow product={product} />
+        {(product.rating > 0 || product.reviews > 0) && <RatingRow product={product} />}
         <Button
           variant="brand-outline"
           size="sm"
           className="mt-auto w-full"
+          disabled={!product.inStock}
           onClick={() => addToCart(product, defaultSize(product))}
         >
           <ShoppingCart /> Add to Cart

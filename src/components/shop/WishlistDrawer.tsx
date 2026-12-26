@@ -32,7 +32,7 @@ export function WishlistDrawer() {
           <ul className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
             {wishlist.map((p) => (
               <li key={p.id} className="relative flex gap-3 rounded-xl bg-card p-3 shadow-card">
-                <button
+                {p.image && <button
                   type="button"
                   className="shrink-0 cursor-pointer"
                   onClick={() => {
@@ -41,7 +41,7 @@ export function WishlistDrawer() {
                   }}
                 >
                   <img src={p.image} alt={p.name} className="h-24 w-20 rounded-lg object-cover" />
-                </button>
+                </button>}
                 <div className="flex min-w-0 flex-1 flex-col gap-1 pr-6">
                   <p className="line-clamp-2 text-sm font-semibold text-foreground">{p.name}</p>
                   <PriceBlock product={p} />

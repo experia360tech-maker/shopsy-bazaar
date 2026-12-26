@@ -3,8 +3,8 @@ import type { CategoryId, Product } from "./catalog";
 export type PriceRangeId = "under-199" | "200-499" | "500-plus";
 
 export const PRICE_RANGES: { id: PriceRangeId; label: string; min: number; max: number }[] = [
-  { id: "under-199", label: "Under ₹199", min: 0, max: 199 },
-  { id: "200-499", label: "₹200 – ₹499", min: 200, max: 499 },
+  { id: "under-199", label: "Under ₹200", min: 0, max: 200 },
+  { id: "200-499", label: "₹200 – ₹499", min: 200, max: 500 },
   { id: "500-plus", label: "₹500+", min: 500, max: Number.POSITIVE_INFINITY },
 ];
 
@@ -49,7 +49,7 @@ export function discountPercent(product: Pick<Product, "price" | "mrp">): number
 export function inPriceRange(price: number, rangeId: PriceRangeId): boolean {
   const range = PRICE_RANGES.find((r) => r.id === rangeId);
   if (!range) return false;
-  return price >= range.min && price <= range.max;
+  return price >= range.min && price < range.max;
 }
 
 export function matchesQuery(product: Product, query: string): boolean {

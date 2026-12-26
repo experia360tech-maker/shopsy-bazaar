@@ -1,23 +1,21 @@
-import { Heart, Search, ShoppingBag, Store, X } from "lucide-react";
+import { Heart, LogIn, LogOut, Search, ShoppingBag, Store, X } from "lucide-react";
 import { toast } from "sonner";
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 
 import { useShop } from "@/hooks/use-shop";
-import { CATEGORIES, type CategoryId } from "@/lib/catalog";
+import type { Category } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
+import { authApi, clearToken, getToken, type ApiRecord } from "@/lib/api";
 
-export type PillId = "all" | CategoryId | "under-299";
-
-const PILLS: { id: PillId; label: string }[] = [
-  { id: "all", label: "All" },
-  ...CATEGORIES.map((c) => ({ id: c.id as PillId, label: c.label })),
-  { id: "under-299", label: "Under ₹299 Store" },
-];
+export type PillId = string;
 
 interface SiteHeaderProps {
   query: string;
   onQueryChange: (q: string) => void;
   activePill: PillId | null;
   onPillSelect: (id: PillId) => void;
+  categories: Category[];
 }
 
 function CounterBadge({ count }: { count: number }) {
@@ -45,8 +43,37 @@ export function Logo() {
   );
 }
 
-export function SiteHeader({ query, onQueryChange, activePill, onPillSelect }: SiteHeaderProps) {
+export function SiteHeader({
+  query,
+  onQueryChange,
+  activePill,
+  onPillSelect,
+  categories,
+}: SiteHeaderProps) {
   const { totals, wishlist, setCartOpen, setWishlistOpen } = useShop();
+  const [account, setAccount] = useState<ApiRecord | null>(null);
+
+  useEffect(() => {
+    if (getToken())
+      authApi
+        .me()
+        .then(setAccount)
+        .catch(() => {
+          clearToken();
+          setAccount(null);
+        });
+  }, []);
+
+  const signOut = async () => {
+    try {
+      if (getToken()) await authApi.logout();
+    } catch {
+      /* A stale token is cleared locally below. */
+    }
+    clearToken();
+    setAccount(null);
+    toast("Signed out");
+  };
 
   const searchBox = (
     <form
@@ -62,7 +89,7 @@ export function SiteHeader({ query, onQueryChange, activePill, onPillSelect }: S
         type="search"
         value={query}
         onChange={(e) => onQueryChange(e.target.value)}
-        placeholder="Try Saree, Kurti or Search by Product Code"
+        placeholder="Search products"
         aria-label="Search products"
         className="h-11 w-full rounded-lg border border-input bg-card pl-10 pr-10 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/10 [&::-webkit-search-cancel-button]:hidden"
       />
@@ -85,17 +112,51 @@ export function SiteHeader({ query, onQueryChange, activePill, onPillSelect }: S
         <Logo />
         <div className="hidden flex-1 md:block md:max-w-xl">{searchBox}</div>
         <nav className="ml-auto flex items-center gap-1 sm:gap-2" aria-label="Account">
-          <button
-            type="button"
-            onClick={() =>
-              toast("Supplier onboarding opens soon", {
-                description: "Sell to crores of customers at 0% commission.",
-              })
-            }
+          {account ? (
+            <>
+              {account.role === "super_admin" || account.role === "admin" ? (
+                <Link
+                  to="/admin/$section"
+                  params={{ section: "dashboard" }}
+                  className="hidden rounded-lg px-2 py-2 text-xs font-semibold text-foreground hover:bg-accent lg:inline"
+                >
+                  Admin portal
+                </Link>
+              ) : account.role === "vendor" ? (
+                <Link
+                  to="/vendor/$section"
+                  params={{ section: "dashboard" }}
+                  className="hidden rounded-lg px-2 py-2 text-xs font-semibold text-foreground hover:bg-accent lg:inline"
+                >
+                  Vendor portal
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                onClick={signOut}
+                className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-foreground hover:bg-accent sm:px-3"
+              >
+                <LogOut className="size-4" />
+                <span className="hidden sm:inline">
+                  {account.first_name || account.name || "Account"} · Sign out
+                </span>
+              </button>
+            </>
+          ) : (
+            <Link
+              to="/login"
+              className="flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-foreground hover:bg-accent sm:px-3"
+            >
+              <LogIn className="size-4" />
+              <span className="hidden sm:inline">Sign in</span>
+            </Link>
+          )}
+          <Link
+            to="/vendor"
             className="hidden cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-foreground transition hover:bg-accent hover:text-primary lg:flex"
           >
             <Store className="size-[18px]" /> Become a Supplier
-          </button>
+          </Link>
           <span className="hidden h-6 w-px bg-border lg:block" />
           <button
             type="button"
@@ -126,7 +187,11 @@ export function SiteHeader({ query, onQueryChange, activePill, onPillSelect }: S
 
       <div className="border-t border-border/70">
         <div className="scrollbar-none mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-2.5">
-          {PILLS.map((pill) => {
+          {[
+            { id: "all", label: "All" },
+            ...categories.map((category) => ({ id: category.slug, label: category.label })),
+            { id: "under-299", label: "Under ₹299" },
+          ].map((pill) => {
             const active = activePill === pill.id;
             const isBudget = pill.id === "under-299";
             return (
