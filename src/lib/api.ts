@@ -2,7 +2,9 @@
 export const API_ORIGIN = (
   import.meta.env["VITE_API_URL"] || "https://shopsy-bazzar-api.onrender.com"
 ).replace(/\/+$/, "");
-export const API_BASE = import.meta.env.DEV ? "/api/v1" : `${API_ORIGIN}/api/v1`;
+// Keep browser requests same-origin: Vite proxies this path in development and Vercel
+// rewrites it to the Render API in production, avoiding cross-origin CORS failures.
+export const API_BASE = "/api/v1";
 
 export type ApiError = Error & {
   status?: number;

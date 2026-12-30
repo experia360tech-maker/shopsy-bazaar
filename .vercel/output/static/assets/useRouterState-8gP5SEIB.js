@@ -1,0 +1,1 @@
+import{l as e,u as t}from"./button-S3oCm6VQ.js";import{a as n}from"./preload-helper-Df4TpKFe.js";function r(r){let i=t({warn:r?.router===void 0}),a=r?.router||i;return e(a.stores.__store,n(r,a))}export{r as t};
