@@ -1,1 +1,0 @@
-import{m as e}from"./button-S3oCm6VQ.js";import{i as t,t as n}from"./login-CI9k9sBo.js";import{t as r}from"./useRouterState-8gP5SEIB.js";var i=e();function a(){return r({select:e=>e.location.pathname}).replace(/\/$/,``)===`/vendor`?(0,i.jsx)(n,{panel:`vendor`}):(0,i.jsx)(t,{})}export{a as component};
