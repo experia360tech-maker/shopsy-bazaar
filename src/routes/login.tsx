@@ -13,6 +13,7 @@ import {
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { authApi, setToken } from "@/lib/api";
 
 export type LoginPanel = "website" | "vendor" | "admin";
@@ -162,7 +163,7 @@ export function LoginPage({ panel }: { panel: LoginPanel }) {
             </div>
             <form onSubmit={submit} className="space-y-5">
               <label className="block space-y-2 text-sm font-bold text-foreground">
-                Email address <span className="text-primary">*</span>
+                Email address <RequiredMark />
                 <span className="relative block">
                   <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground">
                     @
@@ -179,7 +180,7 @@ export function LoginPage({ panel }: { panel: LoginPanel }) {
                 </span>
               </label>
               <label className="block space-y-2 text-sm font-bold text-foreground">
-                Password <span className="text-primary">*</span>
+                Password <RequiredMark />
                 <span className="relative block">
                   <LockKeyhole className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
                   <input

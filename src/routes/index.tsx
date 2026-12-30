@@ -11,7 +11,7 @@ import {
   Store,
   Tag,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 
 import { CartDrawer } from "@/components/shop/CartDrawer";
 import { FilterPanel } from "@/components/shop/FilterPanel";
@@ -74,21 +74,26 @@ function pillFromFilters(f: Filters): PillId | null {
   return null;
 }
 
-async function fetchAllProducts() {
+async function fetchAllProducts(onPage: (rows: ApiRecord[]) => void, signal: AbortSignal) {
   const perPage = 50;
   type ProductPage = { data?: ApiRecord[]; meta?: { last_page?: number } };
-  const first = (await publicApi.products({ per_page: perPage, page: 1 })) as ProductPage;
+  const first = (await publicApi.products({ per_page: perPage, page: 1 }, signal)) as ProductPage;
+  onPage(Array.isArray(first?.data) ? first.data : []);
   const lastPage = Math.max(1, Number(first?.meta?.last_page || 1));
-  const rest = await Promise.all(
-    Array.from(
-      { length: lastPage - 1 },
-      (_, index) =>
-        publicApi.products({ per_page: perPage, page: index + 2 }) as Promise<ProductPage>,
-    ),
-  );
-  return [first, ...rest].flatMap((response) =>
-    Array.isArray(response?.data) ? response.data : [],
-  );
+  const pageBatchSize = 4;
+  for (let page = 2; page <= lastPage; page += pageBatchSize) {
+    const batch = await Promise.all(
+      Array.from(
+        { length: Math.min(pageBatchSize, lastPage - page + 1) },
+        (_, offset) =>
+          publicApi.products(
+            { per_page: perPage, page: page + offset },
+            signal,
+          ) as Promise<ProductPage>,
+      ),
+    );
+    onPage(batch.flatMap((response) => (Array.isArray(response?.data) ? response.data : [])));
+  }
 }
 
 function CategoryRibbon({
@@ -194,6 +199,7 @@ function FeaturedCategories({
               src={product?.image}
               alt={product?.name || category.label}
               loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
             />
             <span className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-primary/10" />
@@ -249,17 +255,48 @@ function Index() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState("");
+  const [visibleCount, setVisibleCount] = useState(24);
+  const deferredFilters = useDeferredValue(filters);
+  const deferredSort = useDeferredValue(sort);
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
+    let firstPageLoaded = false;
     setLoading(true);
     setLoadError("");
-    Promise.allSettled([fetchAllProducts(), publicApi.categories()])
-      .then(([productResult, categoryResult]) => {
-        if (productResult.status === "rejected") throw productResult.reason;
+    setCatalogLoading(true);
+    setCatalogError("");
+    setProducts([]);
+    const productsTask = fetchAllProducts((rows) => {
+      if (!active) return;
+      const converted = rows
+        .filter((row) => row?.id != null && row?.name && row?.price != null)
+        .map((row) => toStoreProduct(row));
+      setProducts((current) => (firstPageLoaded ? [...current, ...converted] : converted));
+      if (!firstPageLoaded) {
+        firstPageLoaded = true;
+        setLoading(false);
+      }
+    }, controller.signal);
+    Promise.allSettled([productsTask, publicApi.categories()]).then(
+      ([productResult, categoryResult]) => {
+        if (!active) return;
+        if (productResult.status === "rejected") {
+          const message =
+            productResult.reason instanceof Error
+              ? productResult.reason.message
+              : "Marketplace API unavailable";
+          if (firstPageLoaded) setCatalogError(message);
+          else setLoadError(message);
+          setLoading(false);
+          setCatalogLoading(false);
+          return;
+        }
         const categoryResponse: ApiRecord =
           categoryResult.status === "fulfilled" ? categoryResult.value : null;
-        const productRows = productResult.value;
         const categoryRows: ApiRecord[] = Array.isArray(categoryResponse?.data)
           ? categoryResponse.data
           : [];
@@ -277,25 +314,17 @@ function Index() {
             ];
           });
         if (active) {
-          setProducts(
-            productRows
-              .filter((row) => row?.id != null && row?.name && row?.price != null)
-              .map((row) => toStoreProduct(row)),
-          );
           setCategories(
             flatten(categoryRows).filter((category) => category.slug && category.label),
           );
           setLoading(false);
+          setCatalogLoading(false);
         }
-      })
-      .catch((error) => {
-        if (active) {
-          setLoadError(error instanceof Error ? error.message : "Marketplace API unavailable");
-          setLoading(false);
-        }
-      });
+      },
+    );
     return () => {
       active = false;
+      controller.abort();
     };
   }, []);
 
@@ -321,9 +350,10 @@ function Index() {
   }, [categories, loadError, loading, products]);
 
   const results = useMemo(
-    () => sortProducts(filterProducts(products, filters), sort),
-    [filters, products, sort],
+    () => sortProducts(filterProducts(products, deferredFilters), deferredSort),
+    [deferredFilters, deferredSort, products],
   );
+  const visibleResults = results.slice(0, visibleCount);
   const activePill = pillFromFilters(filters);
   const filterCount = activeFilterCount(filters);
 
@@ -331,6 +361,7 @@ function Index() {
     document.getElementById("products")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const selectPill = (id: PillId) => {
+    setVisibleCount(24);
     setFilters((f) => ({
       ...f,
       categories: id === "all" || id === "under-299" ? [] : [id],
@@ -351,7 +382,10 @@ function Index() {
       <div className="min-h-screen bg-background">
         <SiteHeader
           query={filters.query}
-          onQueryChange={(query) => setFilters((f) => ({ ...f, query }))}
+          onQueryChange={(query) => {
+            setVisibleCount(24);
+            setFilters((f) => ({ ...f, query }));
+          }}
           activePill={activePill}
           onPillSelect={selectPill}
           categories={categories}
@@ -370,7 +404,10 @@ function Index() {
               <aside className="sticky top-20 hidden h-fit w-[220px] shrink-0 rounded-2xl border border-border bg-card p-4 shadow-card xl:block">
                 <FilterPanel
                   filters={filters}
-                  onChange={setFilters}
+                  onChange={(next) => {
+                    setVisibleCount(24);
+                    setFilters(next);
+                  }}
                   categories={categories}
                   products={products}
                 />
@@ -383,8 +420,9 @@ function Index() {
                       {heading}
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                      {results.length} {results.length === 1 ? "product" : "products"} in the live
-                      catalog
+                      {catalogLoading
+                        ? `${results.length} loaded ${results.length === 1 ? "product" : "products"}`
+                        : `${results.length} ${results.length === 1 ? "product" : "products"} in the live catalog`}
                       {filters.query.trim() && (
                         <>
                           {" "}
@@ -419,13 +457,22 @@ function Index() {
                         </SheetDescription>
                         <FilterPanel
                           filters={filters}
-                          onChange={setFilters}
+                          onChange={(next) => {
+                            setVisibleCount(24);
+                            setFilters(next);
+                          }}
                           categories={categories}
                           products={products}
                         />
                       </SheetContent>
                     </Sheet>
-                    <Select value={sort} onValueChange={(v) => setSort(v as SortId)}>
+                    <Select
+                      value={sort}
+                      onValueChange={(value) => {
+                        setVisibleCount(24);
+                        setSort(value as SortId);
+                      }}
+                    >
                       <SelectTrigger
                         className="h-10 w-[190px] rounded-full bg-card"
                         aria-label="Sort by"
@@ -470,7 +517,13 @@ function Index() {
                     <p className="max-w-sm text-sm text-muted-foreground">
                       Try a different search or remove a few filters to see more styles.
                     </p>
-                    <Button variant="brand" onClick={() => setFilters(EMPTY_FILTERS)}>
+                    <Button
+                      variant="brand"
+                      onClick={() => {
+                        setVisibleCount(24);
+                        setFilters(EMPTY_FILTERS);
+                      }}
+                    >
                       Reset filters
                     </Button>
                   </section>
@@ -479,9 +532,29 @@ function Index() {
                     key="product-results"
                     className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4"
                   >
-                    {results.map((p) => (
+                    {visibleResults.map((p) => (
                       <ProductCard key={p.id} product={p} />
                     ))}
+                  </div>
+                )}
+                {catalogLoading && !loading && (
+                  <p className="mt-4 text-center text-xs text-muted-foreground" role="status">
+                    Loading more of the catalog. Search results and counts will update as it loads.
+                  </p>
+                )}
+                {catalogError && (
+                  <p className="mt-4 text-center text-xs text-destructive" role="alert">
+                    Some catalog pages could not load: {catalogError}
+                  </p>
+                )}
+                {!loading && visibleResults.length < results.length && (
+                  <div className="mt-6 flex justify-center">
+                    <Button
+                      variant="outline"
+                      onClick={() => setVisibleCount((current) => current + 24)}
+                    >
+                      Load 24 more products
+                    </Button>
                   </div>
                 )}
               </div>

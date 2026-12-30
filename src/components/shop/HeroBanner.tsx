@@ -29,6 +29,8 @@ export function HeroBanner({ product }: { product: Product | undefined }) {
             <img
               src={product.image}
               alt={product.name}
+              fetchPriority="high"
+              decoding="async"
               className="absolute right-[4%] top-[2%] z-[1] h-[88%] w-[80%] rounded-[2rem] object-contain drop-shadow-[0_20px_18px_#38123a35]"
             />
           ) : (

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Heart, ShoppingCart } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 import { FreeDeliveryPill, PriceBlock, RatingRow } from "./product-bits";
 
-export function ProductCard({ product }: { product: Product }) {
+export const ProductCard = memo(function ProductCard({ product }: { product: Product }) {
   const { isWishlisted, toggleWishlist, addToCart, openQuickView } = useShop();
   const saved = isWishlisted(product.id);
   const canOpenOrAdd = product.variants?.length
@@ -29,6 +30,8 @@ export function ProductCard({ product }: { product: Product }) {
             src={product.image}
             alt={product.name}
             loading="lazy"
+            decoding="async"
+            sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 25vw"
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         )}
@@ -81,4 +84,4 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
     </article>
   );
-}
+});

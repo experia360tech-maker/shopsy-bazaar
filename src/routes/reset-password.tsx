@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, KeyRound } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { authApi } from "@/lib/api";
 
 export const Route = createFileRoute("/reset-password")({
@@ -23,6 +24,12 @@ function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
+  useEffect(() => {
+    if (!done) return;
+    const timeout = window.setTimeout(() => void navigate({ to: "/login" }), 1200);
+    return () => window.clearTimeout(timeout);
+  }, [done, navigate]);
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
@@ -38,7 +45,6 @@ function ResetPasswordPage() {
     try {
       await authApi.resetPassword({ token, email, password, password_confirmation: confirmation });
       setDone(true);
-      window.setTimeout(() => void navigate({ to: "/login" }), 1200);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not reset the password.");
     } finally {
@@ -68,7 +74,7 @@ function ResetPasswordPage() {
         </div>
         <form onSubmit={submit} className="space-y-4">
           <label className="block space-y-2 text-sm font-bold">
-            New password
+            New password <RequiredMark />
             <input
               required
               minLength={8}
@@ -80,7 +86,7 @@ function ResetPasswordPage() {
             />
           </label>
           <label className="block space-y-2 text-sm font-bold">
-            Confirm new password
+            Confirm new password <RequiredMark />
             <input
               required
               minLength={8}

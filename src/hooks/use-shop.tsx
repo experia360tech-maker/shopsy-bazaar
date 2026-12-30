@@ -110,10 +110,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [reloadAccountData]);
 
   const totals = useMemo(() => cartTotals(lines), [lines]);
-  const isWishlisted = useCallback(
-    (id: string) => wishlist.some((product) => product.id === id),
-    [wishlist],
-  );
+  const wishlistIds = useMemo(() => new Set(wishlist.map((product) => product.id)), [wishlist]);
+  const isWishlisted = useCallback((id: string) => wishlistIds.has(id), [wishlistIds]);
 
   const toggleWishlist = useCallback(
     async (product: Product) => {
@@ -199,26 +197,44 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setLines([]);
   }, []);
 
-  const value: ShopContextValue = {
-    lines,
-    totals,
-    wishlist,
-    isWishlisted,
-    toggleWishlist,
-    addToCart,
-    setQty,
-    removeLine,
-    clearCart,
-    reloadCart,
-    cartOpen,
-    setCartOpen,
-    checkoutOnOpen,
-    setCheckoutOnOpen,
-    wishlistOpen,
-    setWishlistOpen,
-    quickView,
-    openQuickView: setQuickView,
-  };
+  const value = useMemo<ShopContextValue>(
+    () => ({
+      lines,
+      totals,
+      wishlist,
+      isWishlisted,
+      toggleWishlist,
+      addToCart,
+      setQty,
+      removeLine,
+      clearCart,
+      reloadCart,
+      cartOpen,
+      setCartOpen,
+      checkoutOnOpen,
+      setCheckoutOnOpen,
+      wishlistOpen,
+      setWishlistOpen,
+      quickView,
+      openQuickView: setQuickView,
+    }),
+    [
+      lines,
+      totals,
+      wishlist,
+      isWishlisted,
+      toggleWishlist,
+      addToCart,
+      setQty,
+      removeLine,
+      clearCart,
+      reloadCart,
+      cartOpen,
+      checkoutOnOpen,
+      wishlistOpen,
+      quickView,
+    ],
+  );
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }
 

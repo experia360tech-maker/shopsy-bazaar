@@ -3,6 +3,7 @@ import { ArrowLeft, Loader2, UserRoundPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { authApi, setToken, type ApiRecord } from "@/lib/api";
 
 type AccountType = "customer" | "vendor";
@@ -59,9 +60,24 @@ function RegisterPage() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setBusy(true);
     setError("");
     setMessage("");
+    const whitespaceOnly = fields.find(
+      (field) => !field.startsWith("password") && !values[field]?.trim(),
+    );
+    if (whitespaceOnly) {
+      setError(`${TITLES[whitespaceOnly]} is required.`);
+      (event.currentTarget.elements.namedItem(whitespaceOnly) as HTMLElement | null)?.focus();
+      return;
+    }
+    if (values["password"] !== values["password_confirmation"]) {
+      setError("Passwords do not match.");
+      (
+        event.currentTarget.elements.namedItem("password_confirmation") as HTMLElement | null
+      )?.focus();
+      return;
+    }
+    setBusy(true);
     const payload = Object.fromEntries(
       fields.map((field) => [field, values[field] || ""]),
     ) as ApiRecord;
@@ -126,8 +142,9 @@ function RegisterPage() {
               key={field}
               className={`block space-y-1.5 text-sm font-bold ${field === "address_line" ? "sm:col-span-2" : ""}`}
             >
-              {TITLES[field]}
+              {TITLES[field]} <RequiredMark />
               <input
+                name={field}
                 required
                 type={
                   field.startsWith("password") ? "password" : field === "email" ? "email" : "text"

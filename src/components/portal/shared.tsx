@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Activity,
@@ -99,9 +107,12 @@ export function useLiveData<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
+  const hasData = useRef(false);
+  const lastRevalidation = useRef(0);
+  hasData.current = data !== null;
   useEffect(() => {
     let current = true;
-    setLoading(true);
+    setLoading(!hasData.current);
     setError("");
     loader()
       .then((result) => {
@@ -119,6 +130,22 @@ export function useLiveData<T>(loader: () => Promise<T>, deps: unknown[] = []) {
     // `deps` is the caller's query key. Loader identity is intentionally excluded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, version]);
+
+  useEffect(() => {
+    const revalidate = () => {
+      if (document.visibilityState === "hidden") return;
+      const now = Date.now();
+      if (now - lastRevalidation.current < 15_000) return;
+      lastRevalidation.current = now;
+      setVersion((current) => current + 1);
+    };
+    window.addEventListener("focus", revalidate);
+    window.addEventListener("online", revalidate);
+    return () => {
+      window.removeEventListener("focus", revalidate);
+      window.removeEventListener("online", revalidate);
+    };
+  }, []);
   return { data, loading, error, reload: () => setVersion((x) => x + 1), setData };
 }
 

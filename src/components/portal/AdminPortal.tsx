@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   BarChart3,
   ClipboardList,
@@ -13,18 +13,10 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { adminApi, authApi, customerApi, type ApiRecord } from "@/lib/api";
 import {
   cardClass,
@@ -56,6 +48,11 @@ const NAV = [
   { id: "settings", label: "Settings", icon: <Settings className="size-4" /> },
   { id: "profile", label: "Profile", icon: <UserRound className="size-4" /> },
 ];
+const PortalAreaChart = lazy(() =>
+  import("@/components/portal/PortalAreaChart").then((module) => ({
+    default: module.PortalAreaChart,
+  })),
+);
 const ctl =
   "h-10 rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10";
 const labelClass = "grid gap-1.5 text-sm font-semibold";
@@ -81,12 +78,7 @@ function Field({
   return (
     <label className={labelClass}>
       {label}
-      {required && <span className="sr-only"> required</span>}
-      {required && (
-        <span aria-hidden className="text-primary">
-          *
-        </span>
-      )}
+      {required && <RequiredMark />}
       {children}
     </label>
   );
@@ -113,7 +105,10 @@ function SectionCard({
 function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const busyRef = useRef(false);
   const run = async <T,>(operation: () => Promise<T>) => {
+    if (busyRef.current) return undefined;
+    busyRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -122,6 +117,7 @@ function useAction() {
       setError(errorText(cause));
       return undefined;
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -358,26 +354,13 @@ function AdminDashboard() {
       {!resource.loading && !resource.error && chartRows.length > 0 && (
         <SectionCard title="Sales analytics">
           <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartRows}>
-                <defs>
-                  <linearGradient id="shopsy-sales" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.28} />
-                    <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="date" />
-                <YAxis />
-                <Tooltip formatter={(value) => money(value, String(data.currency || "INR"))} />
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  stroke="hsl(var(--primary))"
-                  fill="url(#shopsy-sales)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <Suspense fallback={<div className="h-full animate-pulse rounded-xl bg-muted" />}>
+              <PortalAreaChart
+                data={chartRows}
+                gradientId="admin-sales"
+                formatValue={(value) => money(value, String(data.currency || "INR"))}
+              />
+            </Suspense>
           </div>
         </SectionCard>
       )}
@@ -415,6 +398,10 @@ function Vendors() {
   const action = useAction();
   const decide = async (approve: boolean) => {
     if (!selected) return;
+    if (!approve && !reason.trim()) {
+      action.setError("Enter a reason for rejecting this vendor application.");
+      return;
+    }
     const done = await action.run(() =>
       approve ? adminApi.approveVendor(selected) : adminApi.rejectVendor(selected, reason.trim()),
     );
@@ -577,7 +564,7 @@ function Vendors() {
                   </div>
                   {rejecting && (
                     <div className="space-y-2 rounded-xl border border-border p-4">
-                      <Field label="Reason for rejection">
+                      <Field label="Reason for rejection" required>
                         <textarea
                           required
                           minLength={2}
@@ -628,6 +615,10 @@ function Products() {
   const rows = rowsOf(resource.data);
   const moderate = async (approve: boolean) => {
     if (!selected) return;
+    if (!approve && !reason.trim()) {
+      action.setError("Enter a reason for rejecting this product.");
+      return;
+    }
     const result = await action.run(() =>
       approve ? adminApi.approveProduct(selected) : adminApi.rejectProduct(selected, reason.trim()),
     );
@@ -815,7 +806,7 @@ function Products() {
                   </div>
                   {rejecting && (
                     <div className="space-y-2">
-                      <Field label="Rejection reason">
+                      <Field label="Rejection reason" required>
                         <textarea
                           required
                           minLength={2}
@@ -866,6 +857,10 @@ function Categories() {
       is_active: Boolean(edit.is_active),
       sort_order: Number(edit.sort_order || 0),
     };
+    if (!fields.name) {
+      action.setError("Category name is required.");
+      return;
+    }
     const payload: ApiRecord =
       edit.image_file instanceof File
         ? (() => {
@@ -1070,6 +1065,10 @@ function Coupons() {
       usage_limit: edit.usage_limit ? Number(edit.usage_limit) : null,
       usage_limit_per_user: edit.usage_limit_per_user ? Number(edit.usage_limit_per_user) : null,
     };
+    if (!payload.code) {
+      action.setError("Coupon code is required.");
+      return;
+    }
     const result = await action.run(() =>
       edit.id ? adminApi.updateCoupon(idOf(edit), payload) : adminApi.createCoupon(payload),
     );
@@ -2158,24 +2157,17 @@ function Reports() {
                 className="h-64 rounded-xl border border-border bg-background p-3"
                 aria-label="Report chart"
               >
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartRows}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey="label" />
-                    <YAxis />
-                    <Tooltip
-                      formatter={(value) =>
-                        kind === "sales" ? money(value) : Number(value).toLocaleString("en-IN")
-                      }
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="value"
-                      stroke="hsl(var(--primary))"
-                      fill="hsl(var(--primary) / 0.12)"
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
+                <Suspense fallback={<div className="h-full animate-pulse rounded-xl bg-muted" />}>
+                  <PortalAreaChart
+                    data={chartRows}
+                    xKey="label"
+                    gradientId="admin-report"
+                    flatFill
+                    formatValue={(value) =>
+                      kind === "sales" ? money(value) : Number(value).toLocaleString("en-IN")
+                    }
+                  />
+                </Suspense>
               </div>
             )}
             {rows.length && columns.length ? (

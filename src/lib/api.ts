@@ -20,13 +20,49 @@ export type RequestOptions = {
   auth?: boolean;
   file?: boolean;
   token?: string | null;
+  signal?: AbortSignal;
 };
+
+type ApiCacheEntry = { value: unknown; expiresAt: number };
+const API_CACHE_MAX_ENTRIES = 128;
+const apiResponseCache = new Map<string, ApiCacheEntry>();
+const pendingApiReads = new Map<string, Promise<unknown>>();
+let apiCacheEpoch = 0;
+
+function publicReadTtl(path: string) {
+  const pathname = path.split("?", 1)[0] || path;
+  if (pathname === "/categories" || /^\/categories\/[^/]+$/.test(pathname)) return 30 * 60_000;
+  if (
+    pathname === "/products" ||
+    /^\/products\/[^/]+$/.test(pathname) ||
+    /^\/products\/[^/]+\/(?:reviews|recommendations)$/.test(pathname) ||
+    pathname === "/latest-arrivals"
+  )
+    return 5 * 60_000;
+  if (pathname === "/health") return 30_000;
+  return 0;
+}
+
+export function clearApiCache() {
+  apiCacheEpoch += 1;
+  apiResponseCache.clear();
+  pendingApiReads.clear();
+}
+
+function cacheApiResponse(key: string, value: unknown, ttl: number, epoch: number) {
+  if (epoch !== apiCacheEpoch) return;
+  if (apiResponseCache.size >= API_CACHE_MAX_ENTRIES) {
+    const oldest = apiResponseCache.keys().next().value;
+    if (oldest !== undefined) apiResponseCache.delete(oldest);
+  }
+  apiResponseCache.set(key, { value, expiresAt: Date.now() + ttl });
+}
 
 const tunnelHeaders = new URL(API_ORIGIN).hostname.endsWith(".ngrok-free.dev")
   ? { "ngrok-skip-browser-warning": "true" }
   : {};
 
-export async function api<T = ApiRecord>(path: string, options: RequestOptions = {}): Promise<T> {
+async function requestApi<T = ApiRecord>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, auth = true, file = false, token = getToken() } = options;
   const headers: Record<string, string> = { Accept: "application/json", ...tunnelHeaders };
   if (auth && token) headers["Authorization"] = `Bearer ${token}`;
@@ -39,6 +75,7 @@ export async function api<T = ApiRecord>(path: string, options: RequestOptions =
   let response: Response;
   try {
     const init: RequestInit = { method, headers };
+    if (options.signal) init.signal = options.signal;
     if (requestBody !== undefined) init.body = requestBody;
     response = await fetch(`${API_BASE}${path.startsWith("/") ? path : `/${path}`}`, init);
   } catch {
@@ -48,6 +85,7 @@ export async function api<T = ApiRecord>(path: string, options: RequestOptions =
     );
   }
   if (response.ok && file) return (await response.blob()) as T;
+  if (response.ok && method.toUpperCase() !== "GET") clearApiCache();
   const payload = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 401 && auth) clearToken();
@@ -73,6 +111,37 @@ export async function api<T = ApiRecord>(path: string, options: RequestOptions =
   return payload as T;
 }
 
+export async function api<T = ApiRecord>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = (options.method || "GET").toUpperCase();
+  const ttl = method === "GET" && !options.file ? publicReadTtl(path) : 0;
+  if (!ttl) return requestApi<T>(path, options);
+
+  const token = options.auth === false ? null : (options.token ?? getToken());
+  const scope = token ? `${getActivePanel()}:authenticated` : "public";
+  const [pathname, search = ""] = path.split("?", 2);
+  const params = new URLSearchParams(search);
+  params.sort();
+  const key = `${scope}:${pathname}${params.size ? `?${params.toString()}` : ""}`;
+  const cached = apiResponseCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.value as T;
+  if (cached) apiResponseCache.delete(key);
+
+  const existing = options.signal ? undefined : pendingApiReads.get(key);
+  if (existing) return existing as Promise<T>;
+
+  const epoch = apiCacheEpoch;
+  const request = requestApi<T>(path, options)
+    .then((value) => {
+      cacheApiResponse(key, value, ttl, epoch);
+      return value;
+    })
+    .finally(() => {
+      if (pendingApiReads.get(key) === request) pendingApiReads.delete(key);
+    });
+  if (!options.signal) pendingApiReads.set(key, request);
+  return request;
+}
+
 const enc = (value: string | number) => encodeURIComponent(String(value));
 const query = (values: Record<string, unknown>) => {
   const params = new URLSearchParams();
@@ -83,8 +152,8 @@ const query = (values: Record<string, unknown>) => {
   return result ? `?${result}` : "";
 };
 
-const get = <T = ApiRecord>(path: string, params?: Record<string, unknown>) =>
-  api<T>(path + query(params || {}));
+const get = <T = ApiRecord>(path: string, params?: Record<string, unknown>, signal?: AbortSignal) =>
+  api<T>(path + query(params || {}), signal ? { signal } : {});
 const post = <T = ApiRecord>(path: string, body?: unknown) =>
   api<T>(path, { method: "POST", body });
 const postPublic = <T = ApiRecord>(path: string, body?: unknown) =>
@@ -111,7 +180,7 @@ export const publicApi = {
   health: () => get("/health"),
   categories: () => get("/categories"),
   category: (slug: string) => get(`/categories/${enc(slug)}`),
-  products: (params: ApiRecord = {}) => get("/products", params),
+  products: (params: ApiRecord = {}, signal?: AbortSignal) => get("/products", params, signal),
   product: (slug: string) => get(`/products/${enc(slug)}`),
   productReviews: (slug: string, params: ApiRecord = {}) =>
     get(`/products/${enc(slug)}/reviews`, params),
@@ -256,6 +325,7 @@ export const getToken = (panel?: Panel) => {
 };
 export const setToken = (token: string, panel: Panel = "website") => {
   if (typeof window !== "undefined") {
+    clearApiCache();
     window.sessionStorage.setItem(tokenKey(panel), token);
     window.sessionStorage.setItem(ACTIVE_PANEL_KEY, panel);
     window.dispatchEvent(new Event("shopsy-session-change"));
@@ -267,6 +337,7 @@ export const getActivePanel = (): Panel => {
 };
 export const clearToken = (panel?: Panel) => {
   if (typeof window !== "undefined") {
+    clearApiCache();
     if (panel) window.sessionStorage.removeItem(tokenKey(panel));
     else {
       const active = (window.sessionStorage.getItem(ACTIVE_PANEL_KEY) as Panel) || "website";

@@ -1,17 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { lazy, Suspense, useRef, useState, type FormEvent } from "react";
 import { BarChart3, ClipboardList, MessageSquare, Package, UserRound } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { customerApi, publicApi, vendorApi, type ApiRecord } from "@/lib/api";
 import {
   cardClass,
@@ -36,6 +28,11 @@ const NAV = [
   { id: "reviews", label: "Reviews", icon: <MessageSquare className="size-4" /> },
   { id: "profile", label: "Profile", icon: <UserRound className="size-4" /> },
 ];
+const PortalAreaChart = lazy(() =>
+  import("@/components/portal/PortalAreaChart").then((module) => ({
+    default: module.PortalAreaChart,
+  })),
+);
 const ctl =
   "h-10 rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10";
 const grid = "grid gap-4 sm:grid-cols-2";
@@ -52,11 +49,7 @@ function Field({
   return (
     <label className={labelClass}>
       {label}
-      {required && (
-        <span aria-hidden className="text-primary">
-          *
-        </span>
-      )}
+      {required && <RequiredMark />}
       {children}
     </label>
   );
@@ -90,7 +83,10 @@ function ActionError({ message }: { message: string }) {
 function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const busyRef = useRef(false);
   const run = async <T,>(fn: () => Promise<T>) => {
+    if (busyRef.current) return undefined;
+    busyRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -99,6 +95,7 @@ function useAction() {
       setError(errorText(e));
       return undefined;
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -313,26 +310,13 @@ function VendorDashboard() {
       {!resource.loading && !resource.error && chart.length > 0 && (
         <Card title="Daily sales">
           <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chart}>
-                <defs>
-                  <linearGradient id="vendor-sales" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.28} />
-                    <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="date" />
-                <YAxis />
-                <Tooltip formatter={(v) => money(v, String(data?.currency || "INR"))} />
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  stroke="hsl(var(--primary))"
-                  fill="url(#vendor-sales)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <Suspense fallback={<div className="h-full animate-pulse rounded-xl bg-muted" />}>
+              <PortalAreaChart
+                data={chart}
+                gradientId="vendor-sales"
+                formatValue={(value) => money(value, String(data?.currency || "INR"))}
+              />
+            </Suspense>
           </div>
         </Card>
       )}
@@ -464,6 +448,10 @@ function Products() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!edit) return;
+    if (!String(edit.name || "").trim() || !String(edit.sku || "").trim()) {
+      action.setError("Product name and SKU are required.");
+      return;
+    }
     const payload = {
       name: String(edit.name || "").trim(),
       description: String(edit.description || "").trim(),
@@ -1205,6 +1193,10 @@ function VendorProfile() {
   };
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (!String(data.first_name || "").trim()) {
+      setError("First name is required.");
+      return;
+    }
     setBusy(true);
     setError("");
     setMessage("");

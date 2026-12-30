@@ -1,9 +1,10 @@
 import { ArrowLeft, Loader2, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { customerApi, getActivePanel, getToken, type ApiRecord } from "@/lib/api";
 import { formatINR, MAX_QTY_PER_LINE } from "@/lib/shop";
@@ -69,13 +70,24 @@ export function CartDrawer() {
   const [quote, setQuote] = useState<ApiRecord | null>(null);
   const [order, setOrder] = useState<ApiRecord | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const beginBusy = useCallback(() => {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setBusy(true);
+    return true;
+  }, []);
+  const endBusy = useCallback(() => {
+    busyRef.current = false;
+    setBusy(false);
+  }, []);
 
   const openAddresses = useCallback(async () => {
     if (!getToken() || getActivePanel() !== "website") {
       await navigate({ to: "/login" });
       return;
     }
-    setBusy(true);
+    if (!beginBusy()) return;
     try {
       const response = (await customerApi.addresses()) as ApiRecord;
       const rows = responseRows(response);
@@ -86,9 +98,9 @@ export function CartDrawer() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load saved addresses");
     } finally {
-      setBusy(false);
+      endBusy();
     }
-  }, [navigate]);
+  }, [beginBusy, endBusy, navigate]);
 
   useEffect(() => {
     if (!cartOpen || !checkoutOnOpen) return;
@@ -98,7 +110,15 @@ export function CartDrawer() {
 
   const saveAddress = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setBusy(true);
+    const missing = Object.entries(addressForm).find(
+      ([name, value]) => name !== "address_line2" && name !== "country" && !value.trim(),
+    )?.[0];
+    if (missing) {
+      toast.error("Complete all required address fields");
+      (event.currentTarget.elements.namedItem(missing) as HTMLElement | null)?.focus();
+      return;
+    }
+    if (!beginBusy()) return;
     try {
       const payload = Object.fromEntries(
         Object.entries(addressForm).filter(([, value]) => value.trim()),
@@ -131,7 +151,7 @@ export function CartDrawer() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save address");
     } finally {
-      setBusy(false);
+      endBusy();
     }
   };
 
@@ -140,7 +160,7 @@ export function CartDrawer() {
       toast.error("Choose or add a delivery address");
       return;
     }
-    setBusy(true);
+    if (!beginBusy()) return;
     try {
       const response = (await customerApi.checkout({
         address_id: addressId,
@@ -156,7 +176,7 @@ export function CartDrawer() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not prepare checkout");
     } finally {
-      setBusy(false);
+      endBusy();
     }
   };
 
@@ -168,7 +188,7 @@ export function CartDrawer() {
       );
       return;
     }
-    setBusy(true);
+    if (!beginBusy()) return;
     try {
       const response = (await customerApi.placeOrder({
         address_id: addressId,
@@ -185,7 +205,7 @@ export function CartDrawer() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Order could not be placed");
     } finally {
-      setBusy(false);
+      endBusy();
     }
   };
 
@@ -359,7 +379,9 @@ export function CartDrawer() {
                     name !== "label" && (
                       <label key={name} className="block text-xs font-bold capitalize">
                         {name.replaceAll("_", " ")}
+                        {name !== "address_line2" && name !== "country" && <RequiredMark />}
                         <input
+                          name={name}
                           required={name !== "address_line2" && name !== "country"}
                           value={addressForm[name as keyof typeof addressForm]}
                           onChange={(event) =>

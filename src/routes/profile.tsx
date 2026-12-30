@@ -27,6 +27,7 @@ import { SiteFooter } from "@/components/shop/SiteFooter";
 import { Logo } from "@/components/shop/SiteHeader";
 import { WishlistDrawer } from "@/components/shop/WishlistDrawer";
 import { Button } from "@/components/ui/button";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { ShopProvider, useShop } from "@/hooks/use-shop";
 import {
   customerApi,
@@ -369,15 +370,12 @@ function CustomerProfile() {
 
   const saveAddress = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (
-      !addressForm.full_name.trim() ||
-      !addressForm.phone.trim() ||
-      !addressForm.address_line1.trim() ||
-      !addressForm.city.trim() ||
-      !addressForm.state.trim() ||
-      !addressForm.postal_code.trim()
-    ) {
+    const missing = Object.entries(addressForm).find(
+      ([key, value]) => key !== "address_line2" && !value.trim(),
+    )?.[0];
+    if (missing) {
       toast.error("Complete all required address fields");
+      (event.currentTarget.elements.namedItem(missing) as HTMLElement | null)?.focus();
       return;
     }
     setSavingAddress(true);
@@ -614,7 +612,7 @@ function CustomerProfile() {
                                   key={key}
                                   className="space-y-1.5 text-xs font-bold text-foreground"
                                 >
-                                  {label}
+                                  {label} <RequiredMark />
                                   <input
                                     required
                                     readOnly={!profileEditing}
@@ -747,7 +745,7 @@ function CustomerProfile() {
                                     { key: "password_confirmation", label: "Confirm new password" },
                                   ].map(({ key, label }) => (
                                     <label key={key} className="space-y-1.5 text-xs font-bold">
-                                      {label}
+                                      {label} <RequiredMark />
                                       <input
                                         type="password"
                                         required
@@ -888,7 +886,9 @@ function CustomerProfile() {
                                 className={`space-y-1 text-xs font-bold capitalize ${key === "address_line1" || key === "address_line2" ? "sm:col-span-2" : ""}`}
                               >
                                 {key.replaceAll("_", " ")}
+                                {key !== "address_line2" && <RequiredMark />}
                                 <input
+                                  name={key}
                                   required={key !== "address_line2"}
                                   value={value}
                                   onChange={(event) =>
