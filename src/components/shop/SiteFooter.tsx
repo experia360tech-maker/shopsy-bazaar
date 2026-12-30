@@ -39,6 +39,7 @@ export function SiteFooter() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-4 text-[10px] text-white/60 sm:px-6 sm:text-xs">
           <span>© {new Date().getFullYear()} Shopsy Bazaar</span>
           <span>Product and account information is provided by the connected marketplace API.</span>
+          <Link to="/privacy-policy" className="hover:text-white">Privacy Policy</Link>
         </div>
       </div>
     </footer>
