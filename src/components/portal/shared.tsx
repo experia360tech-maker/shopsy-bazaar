@@ -435,7 +435,7 @@ export function PortalFrame({
                 S
               </span>
               <span className="hidden font-display text-lg font-extrabold sm:inline">
-                shopsy<span className="text-marigold-deep">bazaar</span>
+                SDM <span className="text-marigold-deep">cart</span>
               </span>
             </Link>
             <span className="hidden h-6 w-px bg-border sm:block" />

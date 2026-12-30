@@ -20,8 +20,8 @@ export type LoginPanel = "website" | "vendor" | "admin";
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
-      { title: "Sign in — Shopsy Bazaar" },
-      { name: "description", content: "Sign in to your Shopsy Bazaar account." },
+      { title: "Sign in — SDM cart" },
+      { name: "description", content: "Sign in to your SDM cart account." },
     ],
   }),
   component: () => <LoginPage panel="website" />,
@@ -69,12 +69,12 @@ export function LoginPage({ panel }: { panel: LoginPanel }) {
         <section className="relative flex flex-col justify-between overflow-hidden px-6 py-7 text-primary-foreground sm:px-10 sm:py-9 lg:px-12 lg:py-10">
           <div className="hero-pattern pointer-events-none absolute inset-0 opacity-40" />
           <div className="relative z-10">
-            <Link to="/" className="inline-flex items-center gap-3" aria-label="Shopsy Bazaar home">
+            <Link to="/" className="inline-flex items-center gap-3" aria-label="SDM cart home">
               <span className="grid size-11 place-items-center rounded-full bg-card text-xl font-extrabold text-primary shadow-brand">
                 S
               </span>
               <span className="font-display text-2xl font-extrabold tracking-tight text-primary-foreground">
-                shopsy<span className="text-marigold">bazaar</span>
+                SDM <span className="text-marigold">cart</span>
               </span>
             </Link>
           </div>
@@ -84,7 +84,7 @@ export function LoginPage({ panel }: { panel: LoginPanel }) {
               <h1 className="font-display text-4xl font-extrabold leading-[1.05] sm:text-5xl">
                 Welcome back to
                 <br />
-                Shopsy <span className="text-marigold">Bazaar</span>
+                SDM <span className="text-marigold">cart</span>
               </h1>
               <p className="mt-5 max-w-md text-base leading-relaxed text-primary-foreground/85">
                 Sign in to browse marketplace products, save your wishlist, and shop with your

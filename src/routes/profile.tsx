@@ -224,7 +224,7 @@ function ProfileTopBar({
 }
 
 export const Route = createFileRoute("/profile")({
-  head: () => ({ meta: [{ title: "My account — Shopsy Bazaar" }] }),
+  head: () => ({ meta: [{ title: "My account — SDM cart" }] }),
   component: CustomerProfile,
 });
 
@@ -438,7 +438,7 @@ function CustomerProfile() {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `shopsy-invoice-${order.order_number || order.id}.html`;
+      anchor.download = `sdm-cart-invoice-${order.order_number || order.id}.html`;
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (cause) {

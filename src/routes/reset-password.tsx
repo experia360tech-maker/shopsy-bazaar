@@ -10,7 +10,7 @@ export const Route = createFileRoute("/reset-password")({
     token: typeof search["token"] === "string" ? search["token"] : "",
     email: typeof search["email"] === "string" ? search["email"] : "",
   }),
-  head: () => ({ meta: [{ title: "Choose a new password — Shopsy Bazaar" }] }),
+  head: () => ({ meta: [{ title: "Choose a new password — SDM cart" }] }),
   component: ResetPasswordPage,
 });
 

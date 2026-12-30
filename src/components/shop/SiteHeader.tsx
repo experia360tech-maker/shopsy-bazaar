@@ -31,12 +31,12 @@ function CounterBadge({ count }: { count: number }) {
 
 export function Logo() {
   return (
-    <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="Shopsy Bazaar home">
+    <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="SDM cart home">
       <span className="grid size-8 place-items-center rounded-full bg-hero font-display text-base font-extrabold text-primary-foreground shadow-brand sm:size-9 sm:text-lg">
         S
       </span>
       <span className="font-display text-lg font-extrabold leading-none tracking-tight text-foreground sm:text-xl">
-        shopsy<span className="text-marigold-deep">bazaar</span>
+        SDM <span className="text-marigold-deep">cart</span>
       </span>
     </Link>
   );

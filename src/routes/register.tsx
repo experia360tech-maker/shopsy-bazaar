@@ -43,7 +43,7 @@ export const Route = createFileRoute("/register")({
   validateSearch: (search: Record<string, unknown>) => ({
     type: search["type"] === "vendor" ? "vendor" : "customer",
   }),
-  head: () => ({ meta: [{ title: "Create account — Shopsy Bazaar" }] }),
+  head: () => ({ meta: [{ title: "Create account — SDM cart" }] }),
   component: RegisterPage,
 });
 

@@ -10,7 +10,7 @@ export function HeroBanner({ product }: { product: Product | undefined }) {
       <div className="relative mx-auto grid max-w-7xl items-center gap-2 px-5 py-9 sm:px-8 sm:py-12 lg:min-h-[340px] lg:grid-cols-[1.03fr_.97fr] lg:gap-6 lg:py-8">
         <div className="z-10 flex flex-col items-start gap-4 sm:gap-5">
           <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-white/75 px-3 py-1.5 text-xs font-bold text-primary shadow-sm">
-            <BadgeCheck className="size-4" /> Shopsy Bazaar Marketplace
+            <BadgeCheck className="size-4" /> SDM cart Marketplace
           </span>
           <h1 className="max-w-[620px] font-display text-[2.65rem] font-extrabold leading-[.98] tracking-[-.045em] text-foreground sm:text-5xl lg:text-[3.2rem]">
             Shop the live

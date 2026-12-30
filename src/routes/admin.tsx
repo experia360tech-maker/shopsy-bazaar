@@ -3,7 +3,7 @@ import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
 import { LoginPage } from "@/routes/login";
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Admin sign in — Shopsy Bazaar" }] }),
+  head: () => ({ meta: [{ title: "Admin sign in — SDM cart" }] }),
   component: AdminRoute,
 });
 

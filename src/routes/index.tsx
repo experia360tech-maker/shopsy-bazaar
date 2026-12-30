@@ -55,9 +55,9 @@ export const Route = createFileRoute("/")({
     typeof search["q"] === "string" ? { q: search["q"] } : {},
   head: () => ({
     meta: [
-      { title: "Shopsy Bazaar Marketplace" },
-      { name: "description", content: "Browse products from the Shopsy Bazaar marketplace." },
-      { property: "og:title", content: "Shopsy Bazaar Marketplace" },
+      { title: "SDM cart Marketplace" },
+      { name: "description", content: "Browse products from the SDM cart marketplace." },
+      { property: "og:title", content: "SDM cart Marketplace" },
       { property: "og:description", content: "Browse marketplace products and shop online." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -209,7 +209,7 @@ function HomeTrust() {
     <div className="mx-auto max-w-7xl px-4 pb-5 sm:px-6">
       <section className="py-8 sm:py-10">
         <h2 className="text-center font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-          Why shop <span className="text-primary">Shopsy Bazaar?</span>
+          Why shop <span className="text-primary">SDM cart?</span>
         </h2>
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-2">
           {[

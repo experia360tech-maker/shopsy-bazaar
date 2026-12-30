@@ -11,6 +11,11 @@ export function SiteFooter() {
             A marketplace for exploring products from connected sellers. Catalog and account details
             are served by the marketplace API.
           </p>
+          <address className="mt-4 max-w-sm text-xs not-italic leading-relaxed text-white/70">
+            <span className="font-bold text-white/90">Registered office</span><br />
+            F 31 Upper, Fantasia Multiplex Intertainment Complex, Sec 30A, Plot no 47, Vashi,
+            Navi Mumbai, Thane - 400703
+          </address>
         </div>
         <div>
           <h2 className="mb-3 text-xs font-extrabold uppercase tracking-wide text-white/90">
@@ -37,9 +42,14 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-white/15">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-4 text-[10px] text-white/60 sm:px-6 sm:text-xs">
-          <span>© {new Date().getFullYear()} Shopsy Bazaar</span>
+          <span>© {new Date().getFullYear()} SDM cart</span>
           <span>Product and account information is provided by the connected marketplace API.</span>
-          <Link to="/privacy-policy" className="hover:text-white">Privacy Policy</Link>
+          <nav aria-label="Store policies" className="flex flex-wrap gap-4">
+            <Link to="/shipping-policy" className="hover:text-white">Shipping Policy</Link>
+            <Link to="/privacy-policy" className="hover:text-white">Privacy Policy</Link>
+            <Link to="/returns-and-refunds" className="hover:text-white">Returns &amp; Refunds</Link>
+            <Link to="/terms-and-conditions" className="hover:text-white">Terms &amp; Conditions</Link>
+          </nav>
         </div>
       </div>
     </footer>

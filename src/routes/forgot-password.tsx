@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { authApi } from "@/lib/api";
 
 export const Route = createFileRoute("/forgot-password")({
-  head: () => ({ meta: [{ title: "Reset password — Shopsy Bazaar" }] }),
+  head: () => ({ meta: [{ title: "Reset password — SDM cart" }] }),
   component: ForgotPasswordPage,
 });
 

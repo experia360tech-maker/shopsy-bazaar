@@ -3,7 +3,7 @@ import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
 import { LoginPage } from "@/routes/login";
 
 export const Route = createFileRoute("/vendor")({
-  head: () => ({ meta: [{ title: "Vendor sign in — Shopsy Bazaar" }] }),
+  head: () => ({ meta: [{ title: "Vendor sign in — SDM cart" }] }),
   component: VendorRoute,
 });
 

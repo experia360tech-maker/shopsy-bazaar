@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AdminPortal } from "@/components/portal/AdminPortal";
 
 export const Route = createFileRoute("/admin/$section")({
-  head: () => ({ meta: [{ title: "Admin workspace — Shopsy Bazaar" }] }),
+  head: () => ({ meta: [{ title: "Admin workspace — SDM cart" }] }),
   component: AdminSection,
 });
 
