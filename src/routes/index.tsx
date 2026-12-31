@@ -32,6 +32,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ShopProvider } from "@/hooks/use-shop";
 import { STOREFRONT_MENU, type Product } from "@/lib/catalog";
 import { publicApi, toStoreProduct, type ApiRecord } from "@/lib/api";
@@ -310,9 +311,11 @@ function Index() {
                       {heading}
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                      {catalogLoading
-                        ? `${results.length} loaded ${results.length === 1 ? "product" : "products"}`
-                        : `${results.length} ${results.length === 1 ? "product" : "products"} in the live catalog`}
+                      {loading
+                        ? "We’re loading products from the marketplace. This may take a moment."
+                        : catalogLoading
+                          ? `${results.length} products loaded so far`
+                          : `${results.length} ${results.length === 1 ? "product" : "products"} in the live catalog`}
                       {filters.query.trim() && (
                         <>
                           {" "}
@@ -380,8 +383,29 @@ function Index() {
                 </div>
 
                 {loading ? (
-                  <div className="rounded-2xl border border-border bg-card px-6 py-16 text-center text-sm text-muted-foreground">
-                    Loading products from the marketplace…
+                  <div role="status" aria-live="polite" aria-label="Loading products">
+                    <span className="sr-only">
+                      We’re loading products from the marketplace. This may take a moment.
+                    </span>
+                    <div
+                      aria-hidden="true"
+                      className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4"
+                    >
+                      {Array.from({ length: 8 }, (_, index) => (
+                        <article
+                          key={index}
+                          className="overflow-hidden rounded-xl border border-border bg-card p-0 shadow-card"
+                        >
+                          <Skeleton className="h-60 w-full rounded-none sm:h-72 xl:h-80" />
+                          <div className="space-y-3 p-3">
+                            <Skeleton className="h-4 w-4/5" />
+                            <Skeleton className="h-5 w-2/3" />
+                            <Skeleton className="h-3 w-1/2" />
+                            <Skeleton className="h-9 w-full rounded-md" />
+                          </div>
+                        </article>
+                      ))}
+                    </div>
                   </div>
                 ) : loadError ? (
                   <div className="rounded-2xl border border-destructive/30 bg-card px-6 py-12 text-center">
