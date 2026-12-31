@@ -1,6 +1,15 @@
 /** Marketplace records are loaded from the backend; these are view types only. */
 export type CategoryId = string;
 
+export const STOREFRONT_MENU = [
+  { id: "new-arrivals", label: "New Arrivals" },
+  { id: "women", label: "Women" },
+  { id: "men", label: "Men" },
+  { id: "kids", label: "Kids" },
+  { id: "accessories", label: "Accessories" },
+  { id: "sale", label: "Sale" },
+] as const;
+
 export interface Category {
   id: string;
   slug: string;

@@ -184,7 +184,8 @@ export const publicApi = {
   product: (slug: string) => get(`/products/${enc(slug)}`),
   productReviews: (slug: string, params: ApiRecord = {}) =>
     get(`/products/${enc(slug)}/reviews`, params),
-  latestArrivals: (params: ApiRecord = {}) => get("/latest-arrivals", params),
+  latestArrivals: (params: ApiRecord = {}, signal?: AbortSignal) =>
+    get("/latest-arrivals", params, signal),
   related: (slug: string, limit = 8) => get(`/products/${enc(slug)}/recommendations`, { limit }),
   image: (uuid: string) => api<Blob>(`/images/${enc(uuid)}`, { auth: false, file: true }),
 };
@@ -368,11 +369,11 @@ export function toStoreProduct(
         color,
         price: variant.price == null ? undefined : Number(variant.price),
         mrp:
-          variant.compare_at_price == null
+          (variant.compare_at_price ?? variant.original_price ?? variant.mrp) == null
             ? variant.price == null
               ? undefined
               : Number(variant.price)
-            : Number(variant.compare_at_price),
+            : Number(variant.compare_at_price ?? variant.original_price ?? variant.mrp),
         inStock: typeof variant.in_stock === "boolean" ? variant.in_stock : stock > 0,
         stock: variant.stock == null || !Number.isFinite(stock) ? undefined : stock,
         image: String(variant.image || variant.primary_image?.url || ""),
@@ -400,7 +401,7 @@ export function toStoreProduct(
     ) as import("@/lib/catalog").CategoryId,
     categoryLabel: String(raw.category?.name || raw.category_name || ""),
     price,
-    mrp: Number(raw.compare_at_price ?? raw.price ?? 0),
+    mrp: Number(raw.compare_at_price ?? raw.original_price ?? raw.mrp ?? raw.price ?? 0),
     rating: Number(raw.rating_avg ?? raw.rating_average ?? raw.rating ?? 0),
     reviews: Number(raw.rating_count ?? raw.reviews_count ?? 0),
     image: String(raw.image || raw.image_url || raw.primary_image?.url || images[0] || ""),

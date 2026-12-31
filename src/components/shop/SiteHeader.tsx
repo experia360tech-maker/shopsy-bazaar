@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { useShop } from "@/hooks/use-shop";
-import type { Category } from "@/lib/catalog";
+import { STOREFRONT_MENU } from "@/lib/catalog";
 import { authApi, clearToken, getToken, type ApiRecord } from "@/lib/api";
 
 export type PillId = string;
@@ -14,7 +14,6 @@ interface SiteHeaderProps {
   onQueryChange: (q: string) => void;
   activePill: PillId | null;
   onPillSelect: (id: PillId) => void;
-  categories: Category[];
 }
 
 function CounterBadge({ count }: { count: number }) {
@@ -42,7 +41,7 @@ export function Logo() {
   );
 }
 
-export function SiteHeader({ query, onQueryChange, onPillSelect, categories }: SiteHeaderProps) {
+export function SiteHeader({ query, onQueryChange, activePill, onPillSelect }: SiteHeaderProps) {
   const { totals, wishlist, setCartOpen, setWishlistOpen } = useShop();
   const [account, setAccount] = useState<ApiRecord | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -104,44 +103,6 @@ export function SiteHeader({ query, onQueryChange, onPillSelect, categories }: S
     <header className="sticky top-0 z-40 border-b border-border/80 bg-white/95 shadow-[0_2px_10px_#21102a0a] backdrop-blur">
       <div className="mx-auto flex h-[62px] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-6">
         <Logo />
-        <nav className="ml-2 hidden items-center gap-1 xl:flex" aria-label="Main navigation">
-          <Link
-            to="/"
-            className="rounded-full bg-primary/10 px-3.5 py-2 text-xs font-bold text-primary"
-          >
-            Home
-          </Link>
-          <a
-            href="#products"
-            className="rounded-full px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted"
-          >
-            Products
-          </a>
-          <details className="group relative">
-            <summary className="flex cursor-pointer list-none items-center gap-1 rounded-full px-3 py-2 text-xs font-semibold text-foreground hover:bg-muted">
-              Categories <ChevronDown className="size-3.5 transition group-open:rotate-180" />
-            </summary>
-            <div className="absolute left-0 top-full z-50 mt-2 grid min-w-52 gap-1 rounded-2xl border border-border bg-white p-2 shadow-xl">
-              {categories.length ? (
-                categories.slice(0, 8).map((category) => (
-                  <button
-                    key={category.slug}
-                    type="button"
-                    onClick={() => onPillSelect(category.slug)}
-                    className="rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-primary/5 hover:text-primary"
-                  >
-                    {category.label}
-                  </button>
-                ))
-              ) : (
-                <p className="px-3 py-2 text-xs text-muted-foreground">
-                  Categories will appear when the catalog loads.
-                </p>
-              )}
-            </div>
-          </details>
-        </nav>
-
         <div className="hidden min-w-0 flex-1 lg:block xl:max-w-[260px]">{searchBox}</div>
         <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
           <button
@@ -249,6 +210,22 @@ export function SiteHeader({ query, onQueryChange, onPillSelect, categories }: S
           )}
         </div>
       </div>
+      <nav
+        aria-label="Shop categories"
+        className="scrollbar-none flex gap-1 overflow-x-auto border-t border-border/70 px-3 py-2 sm:justify-center sm:px-6"
+      >
+        {STOREFRONT_MENU.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onPillSelect(item.id)}
+            aria-current={activePill === item.id ? "page" : undefined}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition sm:px-4 sm:text-sm ${activePill === item.id ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
       {searchOpen && <div className="border-t border-border px-4 py-2 lg:hidden">{searchBox}</div>}
     </header>
   );

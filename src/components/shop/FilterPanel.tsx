@@ -1,8 +1,6 @@
 import { Star } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Checkbox } from "@/components/ui/checkbox";
-import type { Category, CategoryId, Product } from "@/lib/catalog";
 import {
   activeFilterCount,
   DISCOUNT_OPTIONS,
@@ -17,8 +15,6 @@ import { cn } from "@/lib/utils";
 interface FilterPanelProps {
   filters: Filters;
   onChange: (next: Filters) => void;
-  categories: Category[];
-  products: Product[];
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -58,22 +54,7 @@ function Chip({
   );
 }
 
-export function FilterPanel({ filters, onChange, categories, products }: FilterPanelProps) {
-  const countByCategory = products.reduce<Record<string, number>>((acc, product) => {
-    if (product.category) acc[product.category] = (acc[product.category] ?? 0) + 1;
-    return acc;
-  }, {});
-  const availableCategories = categories.filter(
-    (category) => (countByCategory[category.slug] ?? countByCategory[category.id] ?? 0) > 0,
-  );
-  const toggleCategory = (id: CategoryId) =>
-    onChange({
-      ...filters,
-      categories: filters.categories.includes(id)
-        ? filters.categories.filter((c) => c !== id)
-        : [...filters.categories, id],
-    });
-
+export function FilterPanel({ filters, onChange }: FilterPanelProps) {
   const togglePrice = (id: PriceRangeId) =>
     onChange({
       ...filters,
@@ -97,37 +78,6 @@ export function FilterPanel({ filters, onChange, categories, products }: FilterP
           </button>
         )}
       </div>
-
-      <Section title="Category">
-        <div className="scrollbar-none flex gap-2 overflow-x-auto pb-1">
-          {availableCategories.map((c) => {
-            const id = `cat-${c.slug}`;
-            return (
-              <label
-                key={c.slug}
-                htmlFor={id}
-                className={cn(
-                  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-semibold transition",
-                  filters.categories.includes(c.slug)
-                    ? "border-primary bg-primary-soft text-primary"
-                    : "border-border bg-card text-foreground hover:border-primary/50",
-                )}
-              >
-                <Checkbox
-                  id={id}
-                  checked={filters.categories.includes(c.slug)}
-                  onCheckedChange={() => toggleCategory(c.slug)}
-                  className="sr-only"
-                />
-                {c.label}
-                <span className="text-[10px] text-muted-foreground">
-                  {countByCategory[c.slug] ?? countByCategory[c.id] ?? 0}
-                </span>
-              </label>
-            );
-          })}
-        </div>
-      </Section>
 
       <Section title="Price">
         <div className="flex flex-wrap gap-2">

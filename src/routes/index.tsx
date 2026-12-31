@@ -2,13 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   ArrowRight,
   BadgeCheck,
-  Boxes,
-  ChevronDown,
-  Layers3,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
-  Store,
   Tag,
 } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
@@ -37,11 +33,10 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { ShopProvider } from "@/hooks/use-shop";
-import type { Category, Product } from "@/lib/catalog";
+import { STOREFRONT_MENU, type Product } from "@/lib/catalog";
 import { publicApi, toStoreProduct, type ApiRecord } from "@/lib/api";
 import {
   activeFilterCount,
-  BUDGET_STORE_MAX,
   EMPTY_FILTERS,
   filterProducts,
   SORT_OPTIONS,
@@ -66,148 +61,44 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-function pillFromFilters(f: Filters): PillId | null {
-  if (f.maxPrice === BUDGET_STORE_MAX && f.categories.length === 0) return "under-299";
-  if (f.maxPrice !== null) return null;
-  if (f.categories.length === 0) return "all";
-  if (f.categories.length === 1) return f.categories[0] ?? null;
-  return null;
+function menuParams(id: string, page: number, perPage: number) {
+  if (id === "new-arrivals") return { per_page: perPage, page };
+  if (id === "sale") return { sale: 1, per_page: perPage, page };
+  const category = id === "accessories" ? "jewellery" : id;
+  return { category, per_page: perPage, page };
 }
 
-async function fetchAllProducts(onPage: (rows: ApiRecord[]) => void, signal: AbortSignal) {
+async function fetchMenuPage(id: string, page: number, perPage: number, signal?: AbortSignal) {
+  const params = menuParams(id, page, perPage);
+  const response =
+    id === "new-arrivals"
+      ? await publicApi.latestArrivals(params, signal)
+      : await publicApi.products(params, signal);
+  const payload = response as ApiRecord;
+  return {
+    rows: Array.isArray(payload?.data) ? payload.data : [],
+    lastPage: Math.max(1, Number(payload?.meta?.last_page || 1)),
+  };
+}
+
+async function fetchAllProducts(
+  id: string,
+  onPage: (rows: ApiRecord[]) => void,
+  signal: AbortSignal,
+) {
   const perPage = 50;
-  type ProductPage = { data?: ApiRecord[]; meta?: { last_page?: number } };
-  const first = (await publicApi.products({ per_page: perPage, page: 1 }, signal)) as ProductPage;
-  onPage(Array.isArray(first?.data) ? first.data : []);
-  const lastPage = Math.max(1, Number(first?.meta?.last_page || 1));
+  const first = await fetchMenuPage(id, 1, perPage, signal);
+  onPage(first.rows);
+  const lastPage = first.lastPage;
   const pageBatchSize = 4;
   for (let page = 2; page <= lastPage; page += pageBatchSize) {
     const batch = await Promise.all(
-      Array.from(
-        { length: Math.min(pageBatchSize, lastPage - page + 1) },
-        (_, offset) =>
-          publicApi.products(
-            { per_page: perPage, page: page + offset },
-            signal,
-          ) as Promise<ProductPage>,
+      Array.from({ length: Math.min(pageBatchSize, lastPage - page + 1) }, (_, offset) =>
+        fetchMenuPage(id, page + offset, perPage, signal),
       ),
     );
-    onPage(batch.flatMap((response) => (Array.isArray(response?.data) ? response.data : [])));
+    onPage(batch.flatMap((response) => response.rows));
   }
-}
-
-function CategoryRibbon({
-  categories,
-  activePill,
-  onSelect,
-}: {
-  categories: Category[];
-  activePill: PillId | null;
-  onSelect: (id: PillId) => void;
-}) {
-  const icons = [Layers3, Sparkles, Store, Tag, Boxes];
-  const visibleCategories = categories.slice(0, 5);
-  return (
-    <nav
-      aria-label="Browse categories"
-      className="scrollbar-none mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-4 sm:px-6 sm:py-5"
-    >
-      {[
-        { id: "all", label: "All" },
-        ...visibleCategories.map((category) => ({ id: category.slug, label: category.label })),
-      ].map((item, index) => {
-        const Icon = icons[index % icons.length] ?? Layers3;
-        const active = activePill === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onSelect(item.id)}
-            aria-pressed={active}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition sm:px-5 sm:py-2.5 sm:text-sm ${active ? "border-primary bg-primary text-primary-foreground shadow-brand" : "border-border bg-white text-foreground hover:border-primary/40 hover:text-primary"}`}
-          >
-            {index > 0 && <Icon className="size-4 text-primary" />}
-            {item.label}
-          </button>
-        );
-      })}
-      {categories.length > 5 && (
-        <details className="relative shrink-0">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-border bg-white px-4 py-2 text-xs font-bold text-foreground hover:border-primary/40 sm:px-5 sm:py-2.5 sm:text-sm">
-            More <ChevronDown className="size-4" />
-          </summary>
-          <div className="absolute right-0 top-full z-20 mt-2 grid min-w-48 gap-1 rounded-xl border border-border bg-white p-2 shadow-xl">
-            {categories.slice(5).map((category) => (
-              <button
-                key={category.slug}
-                type="button"
-                onClick={() => onSelect(category.slug)}
-                className="rounded-lg px-3 py-2 text-left text-sm hover:bg-primary/5 hover:text-primary"
-              >
-                {category.label}
-              </button>
-            ))}
-          </div>
-        </details>
-      )}
-    </nav>
-  );
-}
-
-function FeaturedCategories({
-  categories,
-  products,
-  onSelect,
-}: {
-  categories: Category[];
-  products: Product[];
-  onSelect: (id: PillId) => void;
-}) {
-  const cards = categories
-    .map((category) => ({
-      category,
-      product: products.find((item) => item.category === category.slug && item.image),
-    }))
-    .filter((item) => item.product)
-    .slice(0, 3);
-  if (!cards.length) return null;
-  return (
-    <section
-      aria-label="Featured categories"
-      className="mx-auto grid max-w-7xl gap-3 px-4 pb-7 sm:grid-cols-3 sm:px-6"
-    >
-      {cards.map(({ category, product }, index) => (
-        <button
-          key={category.slug}
-          type="button"
-          onClick={() => onSelect(category.slug)}
-          className={`group relative flex h-32 overflow-hidden rounded-2xl text-left sm:h-36 ${index === 1 ? "bg-[#f9e5dd]" : index === 2 ? "bg-[#f2e6f8]" : "bg-[#fbe8e2]"}`}
-        >
-          <span className="relative z-10 flex w-[61%] flex-col items-start justify-center gap-2 p-4 sm:p-5">
-            <span className="line-clamp-2 font-display text-lg font-extrabold leading-tight text-foreground sm:text-xl">
-              {category.label}
-            </span>
-            <span className="text-[11px] font-medium text-foreground/75">
-              Explore the collection
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-[10px] font-bold text-primary-foreground">
-              Shop category <ArrowRight className="size-3" />
-            </span>
-          </span>
-          <span className="absolute inset-y-0 right-0 w-[49%] overflow-hidden">
-            <img
-              src={product?.image}
-              alt={product?.name || category.label}
-              loading="lazy"
-              decoding="async"
-              className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
-            />
-            <span className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-primary/10" />
-          </span>
-        </button>
-      ))}
-    </section>
-  );
 }
 
 function HomeTrust() {
@@ -247,12 +138,67 @@ function HomeTrust() {
   );
 }
 
+function CategoryShelves({ onSelect }: { onSelect: (id: PillId) => void }) {
+  const [shelves, setShelves] = useState<Record<string, Product[]>>({});
+  useEffect(() => {
+    let active = true;
+    Promise.all(
+      STOREFRONT_MENU.map(async ({ id }) => {
+        const { rows } = await fetchMenuPage(id, 1, 4);
+        return [id, rows.map((row: ApiRecord) => toStoreProduct(row))] as const;
+      }),
+    )
+      .then((entries) => {
+        if (active) setShelves(Object.fromEntries(entries));
+      })
+      .catch(() => {
+        if (active) setShelves({});
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-8 px-4 pb-8 sm:px-6">
+      {STOREFRONT_MENU.map(({ id, label }) => {
+        const products = shelves[id] || [];
+        if (!products.length) return null;
+        return (
+          <section key={id} aria-labelledby={`shelf-${id}`}>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2
+                id={`shelf-${id}`}
+                className="font-display text-xl font-extrabold text-foreground sm:text-2xl"
+              >
+                {label}
+              </h2>
+              <button
+                type="button"
+                onClick={() => onSelect(id)}
+                className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-primary hover:underline sm:text-sm"
+              >
+                View all <ArrowRight className="size-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+              {products.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 function Index() {
   const { q = "" } = Route.useSearch();
   const [filters, setFilters] = useState<Filters>(() => ({ ...EMPTY_FILTERS, query: q }));
   const [sort, setSort] = useState<SortId>("relevance");
   const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [activePill, setActivePill] = useState<PillId>("new-arrivals");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(true);
@@ -270,112 +216,60 @@ function Index() {
     setCatalogLoading(true);
     setCatalogError("");
     setProducts([]);
-    const productsTask = fetchAllProducts((rows) => {
-      if (!active) return;
-      const converted = rows
-        .filter((row) => row?.id != null && row?.name && row?.price != null)
-        .map((row) => toStoreProduct(row));
-      setProducts((current) => (firstPageLoaded ? [...current, ...converted] : converted));
-      if (!firstPageLoaded) {
-        firstPageLoaded = true;
-        setLoading(false);
-      }
-    }, controller.signal);
-    Promise.allSettled([productsTask, publicApi.categories()]).then(
-      ([productResult, categoryResult]) => {
+    const productsTask = fetchAllProducts(
+      activePill,
+      (rows) => {
         if (!active) return;
-        if (productResult.status === "rejected") {
-          const message =
-            productResult.reason instanceof Error
-              ? productResult.reason.message
-              : "Marketplace API unavailable";
-          if (firstPageLoaded) setCatalogError(message);
-          else setLoadError(message);
+        const converted = rows
+          .filter((row) => row?.id != null && row?.name && row?.price != null)
+          .map((row) => toStoreProduct(row));
+        setProducts((current) => (firstPageLoaded ? [...current, ...converted] : converted));
+        if (!firstPageLoaded) {
+          firstPageLoaded = true;
           setLoading(false);
-          setCatalogLoading(false);
-          return;
-        }
-        const categoryResponse: ApiRecord =
-          categoryResult.status === "fulfilled" ? categoryResult.value : null;
-        const categoryRows: ApiRecord[] = Array.isArray(categoryResponse?.data)
-          ? categoryResponse.data
-          : [];
-        const flatten = (rows: ApiRecord[], parentId: string | null = null): Category[] =>
-          rows.flatMap((row) => {
-            const current: Category = {
-              id: String(row.id ?? ""),
-              slug: String(row.slug ?? ""),
-              label: String(row.name ?? ""),
-              parentId,
-            };
-            return [
-              current,
-              ...flatten(Array.isArray(row.children) ? row.children : [], current.id),
-            ];
-          });
-        if (active) {
-          setCategories(
-            flatten(categoryRows).filter((category) => category.slug && category.label),
-          );
-          setLoading(false);
-          setCatalogLoading(false);
         }
       },
+      controller.signal,
     );
+    productsTask
+      .then(() => {
+        if (!active) return;
+        setCatalogLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        const message = error instanceof Error ? error.message : "Marketplace API unavailable";
+        if (firstPageLoaded) setCatalogError(message);
+        else setLoadError(message);
+        setLoading(false);
+        setCatalogLoading(false);
+      });
     return () => {
       active = false;
       controller.abort();
     };
-  }, []);
-
-  useEffect(() => {
-    if (loading || loadError) return;
-    const availableCategoryIds = new Set(
-      categories
-        .filter((category) =>
-          products.some(
-            (product) => product.category === category.slug || product.category === category.id,
-          ),
-        )
-        .map((category) => category.slug),
-    );
-    setFilters((current) => {
-      const nextCategories = current.categories.filter((category) =>
-        availableCategoryIds.has(category),
-      );
-      return nextCategories.length === current.categories.length
-        ? current
-        : { ...current, categories: nextCategories };
-    });
-  }, [categories, loadError, loading, products]);
+  }, [activePill]);
 
   const results = useMemo(
-    () => sortProducts(filterProducts(products, deferredFilters), deferredSort),
+    () =>
+      sortProducts(filterProducts(products, { ...deferredFilters, categories: [] }), deferredSort),
     [deferredFilters, deferredSort, products],
   );
   const visibleResults = results.slice(0, visibleCount);
-  const activePill = pillFromFilters(filters);
   const filterCount = activeFilterCount(filters);
 
   const scrollToProducts = () =>
     document.getElementById("products")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const selectPill = (id: PillId) => {
+    if (!STOREFRONT_MENU.some((item) => item.id === id)) return;
+    setActivePill(id);
     setVisibleCount(24);
-    setFilters((f) => ({
-      ...f,
-      categories: id === "all" || id === "under-299" ? [] : [id],
-      maxPrice: id === "under-299" ? BUDGET_STORE_MAX : null,
-    }));
+    setFilters((f) => ({ ...f, categories: [], maxPrice: null }));
     scrollToProducts();
   };
 
-  const heading =
-    activePill === "under-299"
-      ? "Under ₹299 Store"
-      : activePill && activePill !== "all"
-        ? (categories.find((c) => c.slug === activePill)?.label ?? "Products")
-        : "Products For You";
+  const heading = STOREFRONT_MENU.find((item) => item.id === activePill)?.label || "Products";
 
   return (
     <ShopProvider>
@@ -388,13 +282,11 @@ function Index() {
           }}
           activePill={activePill}
           onPillSelect={selectPill}
-          categories={categories}
         />
 
         <main>
           <HeroBanner product={products[0]} />
-          <CategoryRibbon categories={categories} activePill={activePill} onSelect={selectPill} />
-          <FeaturedCategories categories={categories} products={products} onSelect={selectPill} />
+          <CategoryShelves onSelect={selectPill} />
 
           <section
             id="products"
@@ -408,8 +300,6 @@ function Index() {
                     setVisibleCount(24);
                     setFilters(next);
                   }}
-                  categories={categories}
-                  products={products}
                 />
               </aside>
 
@@ -461,8 +351,6 @@ function Index() {
                             setVisibleCount(24);
                             setFilters(next);
                           }}
-                          categories={categories}
-                          products={products}
                         />
                       </SheetContent>
                     </Sheet>
