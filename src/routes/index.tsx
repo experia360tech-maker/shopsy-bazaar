@@ -161,7 +161,7 @@ function CategoryShelves({ onSelect }: { onSelect: (id: PillId) => void }) {
   }, []);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 pb-8 sm:px-6">
+    <div className="mx-auto max-w-7xl space-y-8 px-4 pb-8 pt-8 sm:px-6 sm:pt-10">
       {STOREFRONT_MENU.map(({ id, label }) => {
         const products = shelves[id] || [];
         if (!products.length) return null;
