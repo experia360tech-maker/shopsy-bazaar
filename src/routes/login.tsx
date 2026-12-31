@@ -67,7 +67,7 @@ export function LoginPage({ panel }: { panel: LoginPanel }) {
   return (
     <main className="min-h-screen bg-hero p-4 sm:p-6 lg:p-8">
       <div className="mx-auto grid min-h-[calc(100vh-2rem)] max-w-7xl overflow-hidden rounded-3xl sm:min-h-[calc(100vh-3rem)] lg:grid-cols-[1.05fr_0.95fr]">
-        <section className="relative flex flex-col justify-between overflow-hidden px-6 py-7 text-primary-foreground sm:px-10 sm:py-9 lg:px-12 lg:py-10">
+        <section className="relative hidden flex-col justify-between overflow-hidden px-6 py-7 text-primary-foreground sm:px-10 sm:py-9 lg:flex lg:px-12 lg:py-10">
           <div className="hero-pattern pointer-events-none absolute inset-0 opacity-40" />
           <div className="relative z-10">
             <Link to="/" className="inline-flex items-center gap-3" aria-label="SDM cart home">

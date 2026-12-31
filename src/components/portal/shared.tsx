@@ -228,75 +228,103 @@ export function DataTable({
       })
     : rows;
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
-          <tr>
-            {columns.map((col) => (
-              <th
-                key={col.key}
-                className="px-4 py-3"
-                aria-sort={
-                  sort?.key === col.key
-                    ? sort.direction === "asc"
-                      ? "ascending"
-                      : "descending"
-                    : "none"
-                }
-              >
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1.5 text-left hover:text-foreground"
-                  onClick={() =>
-                    setSort((current) =>
-                      current?.key === col.key
-                        ? { key: col.key, direction: current.direction === "asc" ? "desc" : "asc" }
-                        : { key: col.key, direction: "asc" },
-                    )
+    <>
+      <div className="space-y-3 lg:hidden">
+        {sortedRows.map((row, index) => (
+          <article
+            key={String(row.id ?? row.uuid ?? index)}
+            className="overflow-hidden rounded-xl border border-border bg-card"
+          >
+            <dl className="divide-y divide-border">
+              {columns.map((col) => (
+                <div
+                  key={col.key}
+                  className="grid grid-cols-[minmax(5rem,0.7fr)_minmax(0,1.3fr)] gap-3 px-3 py-2.5 text-sm"
+                >
+                  <dt className="font-semibold text-muted-foreground">{col.label}</dt>
+                  <dd className="min-w-0 break-words text-foreground">
+                    {col.render ? col.render(row) : String(row[col.key] ?? "—")}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        ))}
+      </div>
+      <div className="hidden overflow-x-auto rounded-xl border border-border lg:block">
+        <table className="w-full min-w-[640px] text-left text-sm">
+          <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              {columns.map((col) => (
+                <th
+                  key={col.key}
+                  className="px-4 py-3"
+                  aria-sort={
+                    sort?.key === col.key
+                      ? sort.direction === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : "none"
                   }
                 >
-                  {col.label}
-                  {sort?.key === col.key ? (
-                    sort.direction === "asc" ? (
-                      <ArrowUp className="size-3" />
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1.5 text-left hover:text-foreground"
+                    onClick={() =>
+                      setSort((current) =>
+                        current?.key === col.key
+                          ? {
+                              key: col.key,
+                              direction: current.direction === "asc" ? "desc" : "asc",
+                            }
+                          : { key: col.key, direction: "asc" },
+                      )
+                    }
+                  >
+                    {col.label}
+                    {sort?.key === col.key ? (
+                      sort.direction === "asc" ? (
+                        <ArrowUp className="size-3" />
+                      ) : (
+                        <ArrowDown className="size-3" />
+                      )
                     ) : (
-                      <ArrowDown className="size-3" />
-                    )
-                  ) : (
-                    <ArrowDownUp className="size-3 opacity-50" />
-                  )}
-                </button>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {sortedRows.map((row, index) => (
-            <tr key={String(row.id ?? row.uuid ?? index)} className="align-top">
-              {columns.map((col) => (
-                <td key={col.key} className="px-4 py-3">
-                  {col.render ? col.render(row) : String(row[col.key] ?? "—")}
-                </td>
+                      <ArrowDownUp className="size-3 opacity-50" />
+                    )}
+                  </button>
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {sortedRows.map((row, index) => (
+              <tr key={String(row.id ?? row.uuid ?? index)} className="align-top">
+                {columns.map((col) => (
+                  <td key={col.key} className="px-4 py-3">
+                    {col.render ? col.render(row) : String(row[col.key] ?? "—")}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 export function Pager({ value, onPage }: { value: ApiRecord; onPage: (page: number) => void }) {
   const info = pageInfo(value);
   if (info.pages <= 1) return null;
   return (
-    <div className="flex items-center justify-between gap-3 text-sm">
+    <div className="flex flex-col items-start gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
       <span>
         Page {info.page} of {info.pages} · {info.total} records
       </span>
-      <div className="flex gap-2">
+      <div className="flex w-full gap-2 sm:w-auto">
         <Button
           size="sm"
           variant="outline"
+          className="flex-1 sm:flex-none"
           disabled={info.page <= 1}
           onClick={() => onPage(info.page - 1)}
         >
@@ -305,6 +333,7 @@ export function Pager({ value, onPage }: { value: ApiRecord; onPage: (page: numb
         <Button
           size="sm"
           variant="outline"
+          className="flex-1 sm:flex-none"
           disabled={info.page >= info.pages}
           onClick={() => onPage(info.page + 1)}
         >
